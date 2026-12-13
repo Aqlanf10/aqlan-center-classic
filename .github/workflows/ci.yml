@@ -277,6 +277,7 @@ jobs:
         if: matrix.shard == 2
         uses: actions/checkout@v7
         with:
+          repository: Aqlanf10/aqlan-center
           ref: 53c4be78563dede5f57568d3f3acf26039f201c2
           path: .historical-studio
           persist-credentials: false
@@ -288,6 +289,7 @@ jobs:
         if: matrix.shard == 2
         uses: actions/checkout@v7
         with:
+          repository: Aqlanf10/aqlan-center
           ref: 9c132cb4616d11c3251a5b478c35687ae189423d
           path: .historical-pr53
           persist-credentials: false
