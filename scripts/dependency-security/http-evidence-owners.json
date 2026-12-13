@@ -1,0 +1,1818 @@
+[
+  {
+    "name": "http-security-test-locations",
+    "paths": [
+      "${{ runner.temp }}/http-security-locations.json"
+    ],
+    "missing": "error",
+    "output": "evidence_http_security_test_locations",
+    "scope": "common",
+    "producers": [],
+    "includeHidden": null,
+    "retentionDays": "7"
+  },
+  {
+    "name": "http-inventory-test-locations",
+    "paths": [
+      "${{ runner.temp }}/http-inventory-locations.json"
+    ],
+    "missing": "error",
+    "output": "evidence_http_inventory_test_locations",
+    "scope": "common",
+    "producers": [],
+    "includeHidden": null,
+    "retentionDays": "7"
+  },
+  {
+    "name": "login-reference-ui",
+    "paths": [
+      ".settings-ui-artifacts/login-reference/login-1280.png",
+      ".settings-ui-artifacts/login-reference/login-390.png",
+      ".settings-ui-artifacts/login-reference/login-photo-1280.png",
+      ".settings-ui-artifacts/login-reference/login-photo-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_login_reference_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "login-reference-ui.test.ts",
+        "witness": "login-${width}",
+        "paths": [
+          ".settings-ui-artifacts/login-reference/login-1280.png",
+          ".settings-ui-artifacts/login-reference/login-390.png"
+        ]
+      },
+      {
+        "test": "login-photo-ui-browser.test.ts",
+        "witness": "login-photo-${width}",
+        "paths": [
+          ".settings-ui-artifacts/login-reference/login-photo-1280.png",
+          ".settings-ui-artifacts/login-reference/login-photo-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "invoice-grouped-entry-ui",
+    "paths": [
+      ".settings-ui-artifacts/invoice-grouped-entry/grouped-1280.png",
+      ".settings-ui-artifacts/invoice-grouped-entry/grouped-1280.json",
+      ".settings-ui-artifacts/invoice-grouped-entry/grouped-390.png",
+      ".settings-ui-artifacts/invoice-grouped-entry/grouped-390.json",
+      ".settings-ui-artifacts/invoice-grouped-entry/split-1280.png",
+      ".settings-ui-artifacts/invoice-grouped-entry/split-1280.json",
+      ".settings-ui-artifacts/invoice-grouped-entry/split-390.png",
+      ".settings-ui-artifacts/invoice-grouped-entry/split-390.json",
+      ".settings-ui-artifacts/invoice-grouped-entry/split-tooth-390.png",
+      ".settings-ui-artifacts/invoice-grouped-entry/split-tooth-390.json"
+    ],
+    "missing": "error",
+    "output": "evidence_invoice_grouped_entry_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "invoice-grouped-entry-journey.test.ts",
+        "witness": "invoice-grouped-entry",
+        "paths": [
+          ".settings-ui-artifacts/invoice-grouped-entry/grouped-1280.png",
+          ".settings-ui-artifacts/invoice-grouped-entry/grouped-1280.json",
+          ".settings-ui-artifacts/invoice-grouped-entry/grouped-390.png",
+          ".settings-ui-artifacts/invoice-grouped-entry/grouped-390.json",
+          ".settings-ui-artifacts/invoice-grouped-entry/split-1280.png",
+          ".settings-ui-artifacts/invoice-grouped-entry/split-1280.json",
+          ".settings-ui-artifacts/invoice-grouped-entry/split-390.png",
+          ".settings-ui-artifacts/invoice-grouped-entry/split-390.json",
+          ".settings-ui-artifacts/invoice-grouped-entry/split-tooth-390.png",
+          ".settings-ui-artifacts/invoice-grouped-entry/split-tooth-390.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "leadership-hub-ui",
+    "paths": [
+      "/tmp/leadership-hub-evidence/leadership-hub-populated-1440.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-populated-390.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-day-1440.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-day-390.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-lab-1440.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-lab-390.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-tasks-1440.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-tasks-390.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-empty-1440.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-empty-390.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-error-1440.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-error-390.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-finance-cash-1440.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-finance-cash-390.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-finance-billing-1440.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-finance-billing-390.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-finance-debts-1440.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-finance-debts-390.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-finance-period-1440.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-finance-period-390.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-finance-period-zoom-390.png",
+      "/tmp/leadership-hub-evidence/leadership-hub-performance.json"
+    ],
+    "missing": "error",
+    "output": "evidence_leadership_hub_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "leadership-hub-ui-journey.test.ts",
+        "witness": "leadership-hub-",
+        "paths": [
+          "/tmp/leadership-hub-evidence/leadership-hub-populated-1440.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-populated-390.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-day-1440.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-day-390.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-lab-1440.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-lab-390.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-tasks-1440.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-tasks-390.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-empty-1440.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-empty-390.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-error-1440.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-error-390.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-finance-cash-1440.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-finance-cash-390.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-finance-billing-1440.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-finance-billing-390.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-finance-debts-1440.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-finance-debts-390.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-finance-period-1440.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-finance-period-390.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-finance-period-zoom-390.png",
+          "/tmp/leadership-hub-evidence/leadership-hub-performance.json"
+        ]
+      }
+    ],
+    "includeHidden": null,
+    "retentionDays": "7"
+  },
+  {
+    "name": "lab-open-backlog-ui",
+    "paths": [
+      "/tmp/lab-backlog-evidence/lab-backlog-summary-1280.png",
+      "/tmp/lab-backlog-evidence/lab-backlog-summary-390.png",
+      "/tmp/lab-backlog-evidence/lab-backlog-received-1280.png",
+      "/tmp/lab-backlog-evidence/lab-backlog-received-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_lab_open_backlog_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "lab-backlog-ui-journey.test.ts",
+        "witness": "lab-backlog-summary",
+        "paths": [
+          "/tmp/lab-backlog-evidence/lab-backlog-summary-1280.png",
+          "/tmp/lab-backlog-evidence/lab-backlog-summary-390.png",
+          "/tmp/lab-backlog-evidence/lab-backlog-received-1280.png",
+          "/tmp/lab-backlog-evidence/lab-backlog-received-390.png"
+        ]
+      }
+    ],
+    "includeHidden": null,
+    "retentionDays": "7"
+  },
+  {
+    "name": "hr-workflow-ui",
+    "paths": [
+      "/tmp/hr-evidence/hr-workforce-390.png",
+      "/tmp/hr-evidence/hr-profile-390.png",
+      "/tmp/hr-evidence/hr-profile-1280.png",
+      "/tmp/hr-evidence/hr-profile-attendance-390.png",
+      "/tmp/hr-evidence/hr-profile-attendance-1280.png",
+      "/tmp/hr-evidence/hr-profile-result-390.json",
+      "/tmp/hr-evidence/hr-profile-result-1280.json",
+      "/tmp/hr-evidence/hr-profile-wage-sources.pdf",
+      "/tmp/hr-evidence/hr-workforce-1280.png",
+      "/tmp/hr-evidence/hr-phone-390.png",
+      "/tmp/hr-evidence/hr-tasks-desktop-1280.png",
+      "/tmp/hr-evidence/future-approved-390.png",
+      "/tmp/hr-evidence/future-approved-1280.png",
+      "/tmp/hr-evidence/terminal-blocked-390.png",
+      "/tmp/hr-evidence/terminal-blocked-1280.png",
+      "/tmp/hr-evidence/hr-nextday-approved-390.png",
+      "/tmp/hr-evidence/hr-nextday-approved-1280.png",
+      "/tmp/hr-evidence/hr-payroll-multipage-390.pdf",
+      "/tmp/hr-evidence/hr-staff-report.pdf",
+      "/tmp/hr-evidence/hr-tasks-report.pdf"
+    ],
+    "missing": "error",
+    "output": "evidence_hr_workflow_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "hr-payroll-journey.test.ts",
+        "witness": "hr-workforce-",
+        "paths": [
+          "/tmp/hr-evidence/hr-workforce-390.png",
+          "/tmp/hr-evidence/hr-workforce-1280.png",
+          "/tmp/hr-evidence/hr-nextday-approved-390.png",
+          "/tmp/hr-evidence/hr-nextday-approved-1280.png",
+          "/tmp/hr-evidence/hr-payroll-multipage-390.pdf"
+        ]
+      },
+      {
+        "test": "hr-profile-navigation.test.ts",
+        "witness": "hr-profile-",
+        "paths": [
+          "/tmp/hr-evidence/hr-profile-390.png",
+          "/tmp/hr-evidence/hr-profile-1280.png",
+          "/tmp/hr-evidence/hr-profile-attendance-390.png",
+          "/tmp/hr-evidence/hr-profile-attendance-1280.png",
+          "/tmp/hr-evidence/hr-profile-result-390.json",
+          "/tmp/hr-evidence/hr-profile-result-1280.json",
+          "/tmp/hr-evidence/hr-profile-wage-sources.pdf"
+        ]
+      },
+      {
+        "test": "hr-ui-journey.test.ts",
+        "witness": "hr-tasks-",
+        "paths": [
+          "/tmp/hr-evidence/hr-phone-390.png",
+          "/tmp/hr-evidence/hr-tasks-desktop-1280.png",
+          "/tmp/hr-evidence/hr-staff-report.pdf",
+          "/tmp/hr-evidence/hr-tasks-report.pdf"
+        ]
+      },
+      {
+        "test": "hr-contract-effective-pay-ui.test.ts",
+        "witness": "future-approved-",
+        "paths": [
+          "/tmp/hr-evidence/future-approved-390.png",
+          "/tmp/hr-evidence/future-approved-1280.png",
+          "/tmp/hr-evidence/terminal-blocked-390.png",
+          "/tmp/hr-evidence/terminal-blocked-1280.png"
+        ]
+      }
+    ],
+    "includeHidden": null,
+    "retentionDays": "7"
+  },
+  {
+    "name": "daily-report-selected-date-ui",
+    "paths": [
+      ".settings-ui-artifacts/daily-report-selected-day-1280.png",
+      ".settings-ui-artifacts/daily-report-selected-day-390.png",
+      ".settings-ui-artifacts/daily-report-selected-day-print-1280.png"
+    ],
+    "missing": "error",
+    "output": "evidence_daily_report_selected_date_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "report-page-ui.test.ts",
+        "witness": "daily-report-selected",
+        "paths": [
+          ".settings-ui-artifacts/daily-report-selected-day-1280.png",
+          ".settings-ui-artifacts/daily-report-selected-day-390.png",
+          ".settings-ui-artifacts/daily-report-selected-day-print-1280.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "daily-report-design-ui",
+    "paths": [
+      ".settings-ui-artifacts/daily-report-design-1280.png",
+      ".settings-ui-artifacts/daily-report-design-390.png",
+      ".settings-ui-artifacts/daily-report-design-320.png",
+      ".settings-ui-artifacts/daily-report-loading-390.png",
+      ".settings-ui-artifacts/daily-report-error-390.png",
+      ".settings-ui-artifacts/daily-report-empty-day-390.png",
+      ".settings-ui-artifacts/daily-report-invalid-date-390.png",
+      ".settings-ui-artifacts/daily-report-print-a4.pdf",
+      ".settings-ui-artifacts/daily-report-high-occupancy-320.png",
+      ".settings-ui-artifacts/daily-report-design-proof.json"
+    ],
+    "missing": "error",
+    "output": "evidence_daily_report_design_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "report-page-design-ui.test.ts",
+        "witness": "daily-report-design",
+        "paths": [
+          ".settings-ui-artifacts/daily-report-design-1280.png",
+          ".settings-ui-artifacts/daily-report-design-390.png",
+          ".settings-ui-artifacts/daily-report-design-320.png",
+          ".settings-ui-artifacts/daily-report-loading-390.png",
+          ".settings-ui-artifacts/daily-report-error-390.png",
+          ".settings-ui-artifacts/daily-report-empty-day-390.png",
+          ".settings-ui-artifacts/daily-report-invalid-date-390.png",
+          ".settings-ui-artifacts/daily-report-print-a4.pdf",
+          ".settings-ui-artifacts/daily-report-high-occupancy-320.png",
+          ".settings-ui-artifacts/daily-report-design-proof.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-statement-cutoff-ui",
+    "paths": [
+      ".settings-ui-artifacts/patient-statement-cutoff-screen.png",
+      ".settings-ui-artifacts/patient-statement-cutoff-print.png"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_statement_cutoff_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-statement-cutoff-ui.test.ts",
+        "witness": "patient-statement-cutoff",
+        "paths": [
+          ".settings-ui-artifacts/patient-statement-cutoff-screen.png",
+          ".settings-ui-artifacts/patient-statement-cutoff-print.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "lab-pricing-ui-screenshots",
+    "paths": [
+      ".settings-ui-artifacts/lab-pricing-scope.png",
+      ".settings-ui-artifacts/lab-pricing-scope-mobile.png"
+    ],
+    "missing": "error",
+    "output": "evidence_lab_pricing_ui_screenshots",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "lab-pricing-scope-ui.test.ts",
+        "witness": "lab-pricing-scope",
+        "paths": [
+          ".settings-ui-artifacts/lab-pricing-scope.png",
+          ".settings-ui-artifacts/lab-pricing-scope-mobile.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "quick-booking-frozen-ui-screenshots",
+    "paths": [
+      ".settings-ui-artifacts/quick-booking-frozen-desktop.png",
+      ".settings-ui-artifacts/quick-booking-frozen-mobile.png"
+    ],
+    "missing": "error",
+    "output": "evidence_quick_booking_frozen_ui_screenshots",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "quick-appointment-submission-ui.test.ts",
+        "witness": "quick-booking-frozen",
+        "paths": [
+          ".settings-ui-artifacts/quick-booking-frozen-desktop.png",
+          ".settings-ui-artifacts/quick-booking-frozen-mobile.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "prescription-patient-context-ui",
+    "paths": [
+      ".settings-ui-artifacts/prescription-patient-context-warning-1280.png",
+      ".settings-ui-artifacts/prescription-patient-context-warning-1280-bounds.json",
+      ".settings-ui-artifacts/prescription-patient-context-unavailable-1280.png",
+      ".settings-ui-artifacts/prescription-patient-context-unavailable-1280-bounds.json",
+      ".settings-ui-artifacts/prescription-patient-context-warning-390.png",
+      ".settings-ui-artifacts/prescription-patient-context-warning-390-bounds.json",
+      ".settings-ui-artifacts/prescription-patient-context-unavailable-390.png",
+      ".settings-ui-artifacts/prescription-patient-context-unavailable-390-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_prescription_patient_context_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "prescription-diagnosis-ui.test.ts",
+        "witness": "prescription-patient-context",
+        "paths": [
+          ".settings-ui-artifacts/prescription-patient-context-warning-1280.png",
+          ".settings-ui-artifacts/prescription-patient-context-warning-1280-bounds.json",
+          ".settings-ui-artifacts/prescription-patient-context-unavailable-1280.png",
+          ".settings-ui-artifacts/prescription-patient-context-unavailable-1280-bounds.json",
+          ".settings-ui-artifacts/prescription-patient-context-warning-390.png",
+          ".settings-ui-artifacts/prescription-patient-context-warning-390-bounds.json",
+          ".settings-ui-artifacts/prescription-patient-context-unavailable-390.png",
+          ".settings-ui-artifacts/prescription-patient-context-unavailable-390-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "prescription-diagnosis-ui-screenshot",
+    "paths": [
+      ".settings-ui-artifacts/prescription-diagnosis-pinned.png"
+    ],
+    "missing": "error",
+    "output": "evidence_prescription_diagnosis_ui_screenshot",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "prescription-diagnosis-ui.test.ts",
+        "witness": "prescription-diagnosis-pinned",
+        "paths": [
+          ".settings-ui-artifacts/prescription-diagnosis-pinned.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "positive-print-routes-ui",
+    "paths": [
+      ".settings-ui-artifacts/positive-print-routes/*.png",
+      ".settings-ui-artifacts/positive-print-routes/*.pdf",
+      ".settings-ui-artifacts/positive-print-routes/*.json"
+    ],
+    "missing": "error",
+    "output": "evidence_positive_print_routes_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "positive-print-routes-ui.test.ts",
+        "witness": "positive-print-routes",
+        "paths": [
+          ".settings-ui-artifacts/positive-print-routes/*.png",
+          ".settings-ui-artifacts/positive-print-routes/*.pdf",
+          ".settings-ui-artifacts/positive-print-routes/*.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "finance-report-visibility-ui-screenshots",
+    "paths": [
+      ".settings-ui-artifacts/finance-report-revenue-only-1280.png",
+      ".settings-ui-artifacts/finance-report-revenue-only-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_finance_report_visibility_ui_screenshots",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "finance-report-visibility-ui.test.ts",
+        "witness": "finance-report-revenue",
+        "paths": [
+          ".settings-ui-artifacts/finance-report-revenue-only-1280.png",
+          ".settings-ui-artifacts/finance-report-revenue-only-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "finance-shift-read-ui-screenshots",
+    "paths": [
+      ".settings-ui-artifacts/finance-shift-unavailable.png",
+      ".settings-ui-artifacts/finance-shift-draft-restored.png"
+    ],
+    "missing": "error",
+    "output": "evidence_finance_shift_read_ui_screenshots",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "finance-shift-read-state-ui.test.ts",
+        "witness": "finance-shift-unavailable",
+        "paths": [
+          ".settings-ui-artifacts/finance-shift-unavailable.png",
+          ".settings-ui-artifacts/finance-shift-draft-restored.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "expense-catalogue-visibility-ui-screenshots",
+    "paths": [
+      ".settings-ui-artifacts/expense-catalogue-restricted-1280.png",
+      ".settings-ui-artifacts/expense-catalogue-restricted-390.png",
+      ".settings-ui-artifacts/expense-catalogue-revoked-open-report.png"
+    ],
+    "missing": "error",
+    "output": "evidence_expense_catalogue_visibility_ui_screenshots",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "expense-catalogue-visibility-ui.test.ts",
+        "witness": "expense-catalogue-restricted",
+        "paths": [
+          ".settings-ui-artifacts/expense-catalogue-restricted-1280.png",
+          ".settings-ui-artifacts/expense-catalogue-restricted-390.png",
+          ".settings-ui-artifacts/expense-catalogue-revoked-open-report.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-dossier-endo-print-ui",
+    "paths": [
+      ".settings-ui-artifacts/patient-dossier-endo-screen.png",
+      ".settings-ui-artifacts/patient-dossier-endo-mobile-390.png",
+      ".settings-ui-artifacts/patient-dossier-endo-print.png",
+      ".settings-ui-artifacts/patient-dossier-endo-a4.pdf"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_dossier_endo_print_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-dossier-endo-print-ui.test.ts",
+        "witness": "patient-dossier-endo",
+        "paths": [
+          ".settings-ui-artifacts/patient-dossier-endo-screen.png",
+          ".settings-ui-artifacts/patient-dossier-endo-mobile-390.png",
+          ".settings-ui-artifacts/patient-dossier-endo-print.png",
+          ".settings-ui-artifacts/patient-dossier-endo-a4.pdf"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-statement-current-print-ui",
+    "paths": [
+      ".settings-ui-artifacts/patient-statement-current/screen.png",
+      ".settings-ui-artifacts/patient-statement-current/print.png",
+      ".settings-ui-artifacts/patient-statement-current/statement-a4.pdf",
+      ".settings-ui-artifacts/patient-statement-current/layout.json",
+      ".settings-ui-artifacts/patient-statement-current/pdf-layout.json",
+      ".settings-ui-artifacts/patient-statement-current/page-*.png"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_statement_current_print_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-statement-current-print-ui.test.ts",
+        "witness": "patient-statement-current",
+        "paths": [
+          ".settings-ui-artifacts/patient-statement-current/screen.png",
+          ".settings-ui-artifacts/patient-statement-current/print.png",
+          ".settings-ui-artifacts/patient-statement-current/statement-a4.pdf",
+          ".settings-ui-artifacts/patient-statement-current/layout.json",
+          ".settings-ui-artifacts/patient-statement-current/pdf-layout.json",
+          ".settings-ui-artifacts/patient-statement-current/page-*.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-statement-workflow-ui",
+    "paths": [
+      ".settings-ui-artifacts/patient-statement-workflow/preview-*.png",
+      ".settings-ui-artifacts/patient-statement-workflow/statement-*.pdf",
+      ".settings-ui-artifacts/patient-statement-workflow/statement-*.png",
+      ".settings-ui-artifacts/patient-statement-workflow/fallback-reviewed.pdf"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_statement_workflow_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-statement-workflow-ui.test.ts",
+        "witness": "patient-statement-workflow",
+        "paths": [
+          ".settings-ui-artifacts/patient-statement-workflow/preview-*.png",
+          ".settings-ui-artifacts/patient-statement-workflow/statement-*.pdf",
+          ".settings-ui-artifacts/patient-statement-workflow/statement-*.png",
+          ".settings-ui-artifacts/patient-statement-workflow/fallback-reviewed.pdf"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "portal-historical-details-evidence",
+    "paths": [
+      ".settings-ui-artifacts/portal-historical-evidence/corrupt-history-390.png",
+      ".settings-ui-artifacts/portal-historical-evidence/corrupt-history-1280.png",
+      ".settings-ui-artifacts/portal-historical-evidence/database-error-response.json",
+      ".settings-ui-artifacts/portal-historical-evidence/statement-historical-sar-a4.pdf",
+      ".settings-ui-artifacts/portal-historical-evidence/statement-historical-sar-a4.txt",
+      ".settings-ui-artifacts/portal-historical-evidence/statement-historical-sar-a4-rendered.png",
+      ".settings-ui-artifacts/portal-historical-evidence/sar-pdf-evidence.json"
+    ],
+    "missing": "error",
+    "output": "evidence_portal_historical_details_evidence",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "portal-statement-historical-ui.test.ts",
+        "witness": "corrupt-history",
+        "paths": [
+          ".settings-ui-artifacts/portal-historical-evidence/corrupt-history-390.png",
+          ".settings-ui-artifacts/portal-historical-evidence/corrupt-history-1280.png",
+          ".settings-ui-artifacts/portal-historical-evidence/database-error-response.json",
+          ".settings-ui-artifacts/portal-historical-evidence/statement-historical-sar-a4.pdf",
+          ".settings-ui-artifacts/portal-historical-evidence/statement-historical-sar-a4.txt",
+          ".settings-ui-artifacts/portal-historical-evidence/statement-historical-sar-a4-rendered.png",
+          ".settings-ui-artifacts/portal-historical-evidence/sar-pdf-evidence.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "clinical-visit-pending-notes-ui",
+    "paths": [
+      ".settings-ui-artifacts/clinical-visit-pending-notes.png"
+    ],
+    "missing": "error",
+    "output": "evidence_clinical_visit_pending_notes_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "clinical-visit-pending-notes-ui.test.ts",
+        "witness": "clinical-visit-pending",
+        "paths": [
+          ".settings-ui-artifacts/clinical-visit-pending-notes.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "clinical-visit-owner-ui",
+    "paths": [
+      ".settings-ui-artifacts/clinical-visit-owner-pending-1280.png",
+      ".settings-ui-artifacts/clinical-visit-owner-pending-390.png",
+      ".settings-ui-artifacts/clinical-visit-owner-ready-1280.png",
+      ".settings-ui-artifacts/clinical-visit-owner-ready-390.png",
+      ".settings-ui-artifacts/clinical-visit-owner-stay-1280.png",
+      ".settings-ui-artifacts/clinical-visit-owner-stay-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_clinical_visit_owner_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "clinical-visit-owner-ui.test.ts",
+        "witness": "clinical-visit-owner-pending-",
+        "paths": [
+          ".settings-ui-artifacts/clinical-visit-owner-pending-1280.png",
+          ".settings-ui-artifacts/clinical-visit-owner-pending-390.png",
+          ".settings-ui-artifacts/clinical-visit-owner-ready-1280.png",
+          ".settings-ui-artifacts/clinical-visit-owner-ready-390.png",
+          ".settings-ui-artifacts/clinical-visit-owner-stay-1280.png",
+          ".settings-ui-artifacts/clinical-visit-owner-stay-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "ortho-adjustment-wire-defaults-ui",
+    "paths": [
+      ".settings-ui-artifacts/ortho-adjustment-current-wires-1280.png",
+      ".settings-ui-artifacts/ortho-adjustment-current-wires-390.png",
+      ".settings-ui-artifacts/ortho-adjustment-current-wires-1280-bounds.json",
+      ".settings-ui-artifacts/ortho-adjustment-current-wires-390-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_ortho_adjustment_wire_defaults_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "ortho-adjustment-wire-defaults-ui.test.ts",
+        "witness": "ortho-adjustment-current",
+        "paths": [
+          ".settings-ui-artifacts/ortho-adjustment-current-wires-1280.png",
+          ".settings-ui-artifacts/ortho-adjustment-current-wires-390.png",
+          ".settings-ui-artifacts/ortho-adjustment-current-wires-1280-bounds.json",
+          ".settings-ui-artifacts/ortho-adjustment-current-wires-390-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "ortho-regimen-defaults-ui",
+    "paths": [
+      ".settings-ui-artifacts/ortho-regimen-ongoing-1280.png",
+      ".settings-ui-artifacts/ortho-regimen-ongoing-1280-bounds.json",
+      ".settings-ui-artifacts/ortho-regimen-ongoing-390.png",
+      ".settings-ui-artifacts/ortho-regimen-ongoing-390-bounds.json",
+      ".settings-ui-artifacts/ortho-regimen-baseline-1280.png",
+      ".settings-ui-artifacts/ortho-regimen-baseline-1280-bounds.json",
+      ".settings-ui-artifacts/ortho-regimen-baseline-390.png",
+      ".settings-ui-artifacts/ortho-regimen-baseline-390-bounds.json",
+      ".settings-ui-artifacts/clinical-visit-regimen-ongoing-1280.png",
+      ".settings-ui-artifacts/clinical-visit-regimen-ongoing-1280-bounds.json",
+      ".settings-ui-artifacts/clinical-visit-regimen-ongoing-390.png",
+      ".settings-ui-artifacts/clinical-visit-regimen-ongoing-390-bounds.json",
+      ".settings-ui-artifacts/clinical-visit-regimen-baseline-1280.png",
+      ".settings-ui-artifacts/clinical-visit-regimen-baseline-1280-bounds.json",
+      ".settings-ui-artifacts/clinical-visit-regimen-baseline-390.png",
+      ".settings-ui-artifacts/clinical-visit-regimen-baseline-390-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_ortho_regimen_defaults_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "ortho-adjustment-wire-defaults-ui.test.ts",
+        "witness": "ortho-regimen-",
+        "paths": [
+          ".settings-ui-artifacts/ortho-regimen-ongoing-1280.png",
+          ".settings-ui-artifacts/ortho-regimen-ongoing-1280-bounds.json",
+          ".settings-ui-artifacts/ortho-regimen-ongoing-390.png",
+          ".settings-ui-artifacts/ortho-regimen-ongoing-390-bounds.json",
+          ".settings-ui-artifacts/ortho-regimen-baseline-1280.png",
+          ".settings-ui-artifacts/ortho-regimen-baseline-1280-bounds.json",
+          ".settings-ui-artifacts/ortho-regimen-baseline-390.png",
+          ".settings-ui-artifacts/ortho-regimen-baseline-390-bounds.json"
+        ]
+      },
+      {
+        "test": "clinical-visit-ortho-entry-ui.test.ts",
+        "witness": "clinical-visit-regimen-${kind}-${width}",
+        "paths": [
+          ".settings-ui-artifacts/clinical-visit-regimen-ongoing-1280.png",
+          ".settings-ui-artifacts/clinical-visit-regimen-ongoing-1280-bounds.json",
+          ".settings-ui-artifacts/clinical-visit-regimen-ongoing-390.png",
+          ".settings-ui-artifacts/clinical-visit-regimen-ongoing-390-bounds.json",
+          ".settings-ui-artifacts/clinical-visit-regimen-baseline-1280.png",
+          ".settings-ui-artifacts/clinical-visit-regimen-baseline-1280-bounds.json",
+          ".settings-ui-artifacts/clinical-visit-regimen-baseline-390.png",
+          ".settings-ui-artifacts/clinical-visit-regimen-baseline-390-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-alert-freshness-ui",
+    "paths": [
+      ".settings-ui-artifacts/patient-alert-freshness-1280.png",
+      ".settings-ui-artifacts/patient-alert-freshness-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_alert_freshness_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-navigation-ui-journey.test.ts",
+        "witness": "patient-alert-freshness",
+        "paths": [
+          ".settings-ui-artifacts/patient-alert-freshness-1280.png",
+          ".settings-ui-artifacts/patient-alert-freshness-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "clinical-visit-diagnosis-reference-ui",
+    "paths": [
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-latest-1280.png",
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-latest-1280-bounds.json",
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-latest-390.png",
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-latest-390-bounds.json",
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-history-1280.png",
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-history-1280-bounds.json",
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-history-390.png",
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-history-390-bounds.json",
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-unavailable-1280.png",
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-unavailable-1280-bounds.json",
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-unavailable-390.png",
+      ".settings-ui-artifacts/clinical-visit-diagnosis-reference-unavailable-390-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_clinical_visit_diagnosis_reference_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "clinical-visit-ortho-entry-ui.test.ts",
+        "witness": "clinical-visit-diagnosis",
+        "paths": [
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-latest-1280.png",
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-latest-1280-bounds.json",
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-latest-390.png",
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-latest-390-bounds.json",
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-history-1280.png",
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-history-1280-bounds.json",
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-history-390.png",
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-history-390-bounds.json",
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-unavailable-1280.png",
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-unavailable-1280-bounds.json",
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-unavailable-390.png",
+          ".settings-ui-artifacts/clinical-visit-diagnosis-reference-unavailable-390-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "clinical-visit-ortho-entry-ui",
+    "paths": [
+      ".settings-ui-artifacts/clinical-visit-ortho-entry-1280.png",
+      ".settings-ui-artifacts/clinical-visit-ortho-entry-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_clinical_visit_ortho_entry_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "clinical-visit-ortho-entry-ui.test.ts",
+        "witness": "clinical-visit-ortho",
+        "paths": [
+          ".settings-ui-artifacts/clinical-visit-ortho-entry-1280.png",
+          ".settings-ui-artifacts/clinical-visit-ortho-entry-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "accounting-carry-forward-ui",
+    "paths": [
+      ".settings-ui-artifacts/accounting-carry-forward.png",
+      ".settings-ui-artifacts/accounting-carry-forward-mobile.png"
+    ],
+    "missing": "error",
+    "output": "evidence_accounting_carry_forward_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "accounting-carry-forward-ui.test.ts",
+        "witness": "accounting-carry-forward",
+        "paths": [
+          ".settings-ui-artifacts/accounting-carry-forward.png",
+          ".settings-ui-artifacts/accounting-carry-forward-mobile.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "manual-cash-containment-ui",
+    "paths": [
+      ".settings-ui-artifacts/manual_cash_requires_linked_movement.png",
+      ".settings-ui-artifacts/manual_cash_shift_busy.png"
+    ],
+    "missing": "error",
+    "output": "evidence_manual_cash_containment_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "manual-cash-containment-ui.test.ts",
+        "witness": "manual_cash_requires_linked_movement",
+        "paths": [
+          ".settings-ui-artifacts/manual_cash_requires_linked_movement.png",
+          ".settings-ui-artifacts/manual_cash_shift_busy.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-navigation-draft-ui",
+    "paths": [
+      ".settings-ui-artifacts/patient-navigation-draft-1280.png",
+      ".settings-ui-artifacts/patient-navigation-draft-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_navigation_draft_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-navigation-ui-journey.test.ts",
+        "witness": "patient-navigation-draft",
+        "paths": [
+          ".settings-ui-artifacts/patient-navigation-draft-1280.png",
+          ".settings-ui-artifacts/patient-navigation-draft-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-compact-context-ui",
+    "paths": [
+      ".settings-ui-artifacts/patient-compact-today-ordinary-1280.png",
+      ".settings-ui-artifacts/patient-compact-today-ordinary-390.png",
+      ".settings-ui-artifacts/patient-compact-today-long-1280.png",
+      ".settings-ui-artifacts/patient-compact-today-long-390.png",
+      ".settings-ui-artifacts/patient-compact-treatment-ordinary-1280.png",
+      ".settings-ui-artifacts/patient-compact-treatment-ordinary-390.png",
+      ".settings-ui-artifacts/patient-compact-treatment-long-1280.png",
+      ".settings-ui-artifacts/patient-compact-treatment-long-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_compact_context_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-navigation-ui-journey.test.ts",
+        "witness": "patient-compact-today",
+        "paths": [
+          ".settings-ui-artifacts/patient-compact-today-ordinary-1280.png",
+          ".settings-ui-artifacts/patient-compact-today-ordinary-390.png",
+          ".settings-ui-artifacts/patient-compact-today-long-1280.png",
+          ".settings-ui-artifacts/patient-compact-today-long-390.png",
+          ".settings-ui-artifacts/patient-compact-treatment-ordinary-1280.png",
+          ".settings-ui-artifacts/patient-compact-treatment-ordinary-390.png",
+          ".settings-ui-artifacts/patient-compact-treatment-long-1280.png",
+          ".settings-ui-artifacts/patient-compact-treatment-long-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "endodontics-cockpit-ui",
+    "paths": [
+      ".settings-ui-artifacts/endodontics-cockpit-1280.png",
+      ".settings-ui-artifacts/endodontics-cockpit-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_endodontics_cockpit_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "endodontics-ui-journey.test.ts",
+        "witness": "endodontics-cockpit-",
+        "paths": [
+          ".settings-ui-artifacts/endodontics-cockpit-1280.png",
+          ".settings-ui-artifacts/endodontics-cockpit-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "endodontics-reference-read-safety-ui",
+    "paths": [
+      ".settings-ui-artifacts/endodontics-read-denied-1280.png",
+      ".settings-ui-artifacts/endodontics-read-denied-390.png",
+      ".settings-ui-artifacts/endodontics-read-denied-1280-bounds.json",
+      ".settings-ui-artifacts/endodontics-read-denied-390-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_endodontics_reference_read_safety_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "endodontics-ui-journey.test.ts",
+        "witness": "endodontics-read-denied",
+        "paths": [
+          ".settings-ui-artifacts/endodontics-read-denied-1280.png",
+          ".settings-ui-artifacts/endodontics-read-denied-390.png",
+          ".settings-ui-artifacts/endodontics-read-denied-1280-bounds.json",
+          ".settings-ui-artifacts/endodontics-read-denied-390-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-cockpit-readiness-ui",
+    "paths": [
+      ".settings-ui-artifacts/patient-cockpit-readiness-1280.png",
+      ".settings-ui-artifacts/patient-cockpit-readiness-390.png",
+      ".settings-ui-artifacts/patient-cockpit-readiness-unavailable-1280.png",
+      ".settings-ui-artifacts/patient-cockpit-readiness-unavailable-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_cockpit_readiness_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-cockpit-readiness-ui.test.ts",
+        "witness": "patient-cockpit-readiness-",
+        "paths": [
+          ".settings-ui-artifacts/patient-cockpit-readiness-1280.png",
+          ".settings-ui-artifacts/patient-cockpit-readiness-390.png",
+          ".settings-ui-artifacts/patient-cockpit-readiness-unavailable-1280.png",
+          ".settings-ui-artifacts/patient-cockpit-readiness-unavailable-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "legacy-patient-guidance-ui",
+    "paths": [
+      ".settings-ui-artifacts/legacy-patient-plan-1280.png",
+      ".settings-ui-artifacts/legacy-patient-plan-390.png",
+      ".settings-ui-artifacts/legacy-opening-guidance-1280.png",
+      ".settings-ui-artifacts/legacy-opening-guidance-390.png",
+      ".settings-ui-artifacts/legacy-current-collection-1280.png",
+      ".settings-ui-artifacts/legacy-current-collection-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_legacy_patient_guidance_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "legacy-patient-context-ui.test.ts",
+        "witness": "legacy-patient-plan",
+        "paths": [
+          ".settings-ui-artifacts/legacy-patient-plan-1280.png",
+          ".settings-ui-artifacts/legacy-patient-plan-390.png",
+          ".settings-ui-artifacts/legacy-opening-guidance-1280.png",
+          ".settings-ui-artifacts/legacy-opening-guidance-390.png",
+          ".settings-ui-artifacts/legacy-current-collection-1280.png",
+          ".settings-ui-artifacts/legacy-current-collection-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "ortho-diagnosis-case-ui",
+    "paths": [
+      ".settings-ui-artifacts/ortho-diagnosis-case-1280.png",
+      ".settings-ui-artifacts/ortho-diagnosis-case-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_ortho_diagnosis_case_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-diagnosis-ui.test.ts",
+        "witness": "ortho-diagnosis-case",
+        "paths": [
+          ".settings-ui-artifacts/ortho-diagnosis-case-1280.png",
+          ".settings-ui-artifacts/ortho-diagnosis-case-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "legacy-archive-reader-screenshots",
+    "paths": [
+      ".settings-ui-artifacts/legacy-archive-reader-1280.png",
+      ".settings-ui-artifacts/legacy-archive-reader-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_legacy_archive_reader_screenshots",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "legacy-archive-access-http.test.ts",
+        "witness": "legacy-archive-reader",
+        "paths": [
+          ".settings-ui-artifacts/legacy-archive-reader-1280.png",
+          ".settings-ui-artifacts/legacy-archive-reader-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "ortho-package-read-state-ui",
+    "paths": [
+      ".settings-ui-artifacts/ortho-package-unavailable-1280.png",
+      ".settings-ui-artifacts/ortho-package-unavailable-390.png",
+      ".settings-ui-artifacts/ortho-package-funded-1280.png",
+      ".settings-ui-artifacts/ortho-package-funded-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_ortho_package_read_state_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "ortho-package-read-state-ui.test.ts",
+        "witness": "ortho-package-unavailable",
+        "paths": [
+          ".settings-ui-artifacts/ortho-package-unavailable-1280.png",
+          ".settings-ui-artifacts/ortho-package-unavailable-390.png",
+          ".settings-ui-artifacts/ortho-package-funded-1280.png",
+          ".settings-ui-artifacts/ortho-package-funded-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "plan-payment-visibility-ui",
+    "paths": [
+      ".settings-ui-artifacts/plan-payment-hidden-1280.png",
+      ".settings-ui-artifacts/plan-payment-hidden-390.png",
+      ".settings-ui-artifacts/plan-payment-denied-1280.png",
+      ".settings-ui-artifacts/plan-payment-denied-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_plan_payment_visibility_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "plan-payment-visibility-http.test.ts",
+        "witness": "plan-payment-hidden",
+        "paths": [
+          ".settings-ui-artifacts/plan-payment-hidden-1280.png",
+          ".settings-ui-artifacts/plan-payment-hidden-390.png",
+          ".settings-ui-artifacts/plan-payment-denied-1280.png",
+          ".settings-ui-artifacts/plan-payment-denied-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "ortho-records-case-ui",
+    "paths": [
+      ".settings-ui-artifacts/ortho-records-case-1280.png",
+      ".settings-ui-artifacts/ortho-records-references-1280.png",
+      ".settings-ui-artifacts/ortho-records-case-390.png",
+      ".settings-ui-artifacts/ortho-records-profile-390.png",
+      ".settings-ui-artifacts/ortho-records-references-390.png",
+      ".settings-ui-artifacts/ortho-records-unavailable-390.png",
+      ".settings-ui-artifacts/ortho-records-ceph-summary-1280.png",
+      ".settings-ui-artifacts/ortho-records-ceph-summary-390.png",
+      ".settings-ui-artifacts/ortho-records-capture-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_ortho_records_case_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "ortho-records-case-ui.test.ts",
+        "witness": "ortho-records-case",
+        "paths": [
+          ".settings-ui-artifacts/ortho-records-case-1280.png",
+          ".settings-ui-artifacts/ortho-records-references-1280.png",
+          ".settings-ui-artifacts/ortho-records-case-390.png",
+          ".settings-ui-artifacts/ortho-records-profile-390.png",
+          ".settings-ui-artifacts/ortho-records-references-390.png",
+          ".settings-ui-artifacts/ortho-records-unavailable-390.png",
+          ".settings-ui-artifacts/ortho-records-ceph-summary-1280.png",
+          ".settings-ui-artifacts/ortho-records-ceph-summary-390.png",
+          ".settings-ui-artifacts/ortho-records-capture-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "legacy-checklist-refresh-ui",
+    "paths": [
+      ".settings-ui-artifacts/legacy-checklist-independent-1280.png",
+      ".settings-ui-artifacts/legacy-checklist-independent-390.png",
+      ".settings-ui-artifacts/legacy-checklist-unavailable-1280.png",
+      ".settings-ui-artifacts/legacy-checklist-unavailable-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_legacy_checklist_refresh_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "legacy-onboarding-checklist-ui.test.ts",
+        "witness": "legacy-checklist-independent",
+        "paths": [
+          ".settings-ui-artifacts/legacy-checklist-independent-1280.png",
+          ".settings-ui-artifacts/legacy-checklist-independent-390.png",
+          ".settings-ui-artifacts/legacy-checklist-unavailable-1280.png",
+          ".settings-ui-artifacts/legacy-checklist-unavailable-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "commission-category-editor-ui",
+    "paths": [
+      ".settings-ui-artifacts/commission-category-editor-1280.png",
+      ".settings-ui-artifacts/commission-category-editor-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_commission_category_editor_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "commission-category-ui-journey.test.ts",
+        "witness": "commission-category-editor",
+        "paths": [
+          ".settings-ui-artifacts/commission-category-editor-1280.png",
+          ".settings-ui-artifacts/commission-category-editor-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "phone-doctor-filter-ui",
+    "paths": [
+      ".settings-ui-artifacts/phone-doctor-filter-home-390.png",
+      ".settings-ui-artifacts/phone-doctor-filter-appointments-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_phone_doctor_filter_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "phone-width-ui-journey.test.ts",
+        "witness": "phone-doctor-filter",
+        "paths": [
+          ".settings-ui-artifacts/phone-doctor-filter-home-390.png",
+          ".settings-ui-artifacts/phone-doctor-filter-appointments-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "appointment-reminder-compact-ui",
+    "paths": [
+      ".settings-ui-artifacts/appointment-reminder-compact-1280.png",
+      ".settings-ui-artifacts/appointment-reminder-compact-390.png",
+      ".settings-ui-artifacts/appointment-reminder-compact-320.png"
+    ],
+    "missing": "error",
+    "output": "evidence_appointment_reminder_compact_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "appointment-reminder-compact-ui.test.ts",
+        "witness": "appointment-reminder-compact",
+        "paths": [
+          ".settings-ui-artifacts/appointment-reminder-compact-1280.png",
+          ".settings-ui-artifacts/appointment-reminder-compact-390.png",
+          ".settings-ui-artifacts/appointment-reminder-compact-320.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "settings-ui-screenshots",
+    "paths": [
+      ".settings-ui-artifacts/"
+    ],
+    "missing": "ignore",
+    "output": "evidence_settings_ui_screenshots",
+    "scope": "preexisting-optional-shared",
+    "producers": [],
+    "includeHidden": null,
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-invoice-recovery-labels-ui",
+    "paths": [
+      ".settings-ui-artifacts/invoice-recovery-partial-1280.png",
+      ".settings-ui-artifacts/invoice-recovery-credit-1280.png",
+      ".settings-ui-artifacts/invoice-recovery-partial-390.png",
+      ".settings-ui-artifacts/invoice-recovery-credit-390.png",
+      ".settings-ui-artifacts/invoice-recovery-1280-bounds.json",
+      ".settings-ui-artifacts/invoice-recovery-390-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_invoice_recovery_labels_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-invoice-recovery-labels-ui.test.ts",
+        "witness": "invoice-recovery-partial",
+        "paths": [
+          ".settings-ui-artifacts/invoice-recovery-partial-1280.png",
+          ".settings-ui-artifacts/invoice-recovery-credit-1280.png",
+          ".settings-ui-artifacts/invoice-recovery-partial-390.png",
+          ".settings-ui-artifacts/invoice-recovery-credit-390.png",
+          ".settings-ui-artifacts/invoice-recovery-1280-bounds.json",
+          ".settings-ui-artifacts/invoice-recovery-390-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-ortho-parent-read-safety-ui",
+    "paths": [
+      ".settings-ui-artifacts/patient-ortho-parent-read-safety-1280.png",
+      ".settings-ui-artifacts/patient-ortho-parent-read-safety-390.png",
+      ".settings-ui-artifacts/patient-ortho-parent-read-safety-1280-bounds.json",
+      ".settings-ui-artifacts/patient-ortho-parent-read-safety-390-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_ortho_parent_read_safety_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-ortho-read-safety-ui.test.ts",
+        "witness": "patient-ortho-parent",
+        "paths": [
+          ".settings-ui-artifacts/patient-ortho-parent-read-safety-1280.png",
+          ".settings-ui-artifacts/patient-ortho-parent-read-safety-390.png",
+          ".settings-ui-artifacts/patient-ortho-parent-read-safety-1280-bounds.json",
+          ".settings-ui-artifacts/patient-ortho-parent-read-safety-390-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-ceph-post-uncertainty-ui",
+    "paths": [
+      ".settings-ui-artifacts/patient-ceph-post-uncertain-1280.png",
+      ".settings-ui-artifacts/patient-ceph-post-uncertain-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_ceph_post_uncertainty_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-ceph-post-built-page.test.ts",
+        "witness": "patient-ceph-post-uncertain-",
+        "paths": [
+          ".settings-ui-artifacts/patient-ceph-post-uncertain-1280.png",
+          ".settings-ui-artifacts/patient-ceph-post-uncertain-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "ortho-photo-completeness-ui",
+    "paths": [
+      ".settings-ui-artifacts/ortho-photo-completeness-1280.png",
+      ".settings-ui-artifacts/ortho-photo-completeness-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_ortho_photo_completeness_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "ortho-photo-completeness-built-page.test.ts",
+        "witness": "ortho-photo-completeness",
+        "paths": [
+          ".settings-ui-artifacts/ortho-photo-completeness-1280.png",
+          ".settings-ui-artifacts/ortho-photo-completeness-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "ortho-unbooked-followup-ui",
+    "paths": [
+      ".settings-ui-artifacts/ortho-unbooked-followup-390.png",
+      ".settings-ui-artifacts/ortho-unbooked-followup-1280.png",
+      ".settings-ui-artifacts/ortho-unbooked-followup-390-bounds.json",
+      ".settings-ui-artifacts/ortho-unbooked-followup-1280-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_ortho_unbooked_followup_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "ortho-followup-reminder-built-page.test.ts",
+        "witness": "ortho-unbooked-followup",
+        "paths": [
+          ".settings-ui-artifacts/ortho-unbooked-followup-390.png",
+          ".settings-ui-artifacts/ortho-unbooked-followup-1280.png",
+          ".settings-ui-artifacts/ortho-unbooked-followup-390-bounds.json",
+          ".settings-ui-artifacts/ortho-unbooked-followup-1280-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "ortho-planned-case-followup-ui",
+    "paths": [
+      ".settings-ui-artifacts/ortho-planned-followup-exact-390.png",
+      ".settings-ui-artifacts/ortho-planned-followup-exact-1280.png",
+      ".settings-ui-artifacts/ortho-planned-followup-review-390.png",
+      ".settings-ui-artifacts/ortho-planned-followup-review-1280.png",
+      ".settings-ui-artifacts/ortho-planned-followup-conflict-390.png",
+      ".settings-ui-artifacts/ortho-planned-followup-conflict-1280.png",
+      ".settings-ui-artifacts/ortho-planned-followup-exact-390.json",
+      ".settings-ui-artifacts/ortho-planned-followup-exact-1280.json",
+      ".settings-ui-artifacts/ortho-planned-followup-review-390.json",
+      ".settings-ui-artifacts/ortho-planned-followup-review-1280.json",
+      ".settings-ui-artifacts/ortho-planned-followup-conflict-390.json",
+      ".settings-ui-artifacts/ortho-planned-followup-conflict-1280.json"
+    ],
+    "missing": "error",
+    "output": "evidence_ortho_planned_case_followup_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "ortho-planned-case-followup-built-page.test.ts",
+        "witness": "ortho-planned-followup",
+        "paths": [
+          ".settings-ui-artifacts/ortho-planned-followup-exact-390.png",
+          ".settings-ui-artifacts/ortho-planned-followup-exact-1280.png",
+          ".settings-ui-artifacts/ortho-planned-followup-review-390.png",
+          ".settings-ui-artifacts/ortho-planned-followup-review-1280.png",
+          ".settings-ui-artifacts/ortho-planned-followup-conflict-390.png",
+          ".settings-ui-artifacts/ortho-planned-followup-conflict-1280.png",
+          ".settings-ui-artifacts/ortho-planned-followup-exact-390.json",
+          ".settings-ui-artifacts/ortho-planned-followup-exact-1280.json",
+          ".settings-ui-artifacts/ortho-planned-followup-review-390.json",
+          ".settings-ui-artifacts/ortho-planned-followup-review-1280.json",
+          ".settings-ui-artifacts/ortho-planned-followup-conflict-390.json",
+          ".settings-ui-artifacts/ortho-planned-followup-conflict-1280.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "display-public-synthetic-ui",
+    "paths": [
+      ".settings-ui-artifacts/display-public-1440.png"
+    ],
+    "missing": "error",
+    "output": "evidence_display_public_synthetic_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "canonical-display-journey.test.ts",
+        "witness": "display-public-1440",
+        "paths": [
+          ".settings-ui-artifacts/display-public-1440.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "today-readiness-read-lifetime-ui",
+    "paths": [
+      ".settings-ui-artifacts/today-readiness-1280.png",
+      ".settings-ui-artifacts/today-readiness-390.png",
+      ".settings-ui-artifacts/today-readiness-1280-bounds.json",
+      ".settings-ui-artifacts/today-readiness-390-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_today_readiness_read_lifetime_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "today-readiness-built-page.test.ts",
+        "witness": "today-readiness-",
+        "paths": [
+          ".settings-ui-artifacts/today-readiness-1280.png",
+          ".settings-ui-artifacts/today-readiness-390.png",
+          ".settings-ui-artifacts/today-readiness-1280-bounds.json",
+          ".settings-ui-artifacts/today-readiness-390-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "service-raw-category-display-ui",
+    "paths": [
+      ".settings-ui-artifacts/service-raw-category-1280.png",
+      ".settings-ui-artifacts/service-raw-category-390.png"
+    ],
+    "missing": "error",
+    "output": "evidence_service_raw_category_display_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "service-raw-category-display.test.ts",
+        "witness": "service-raw-category",
+        "paths": [
+          ".settings-ui-artifacts/service-raw-category-1280.png",
+          ".settings-ui-artifacts/service-raw-category-390.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "legacy-reconciliation-preview-ui",
+    "paths": [
+      ".settings-ui-artifacts/legacy-reconciliation-preview-390.png",
+      ".settings-ui-artifacts/legacy-reconciliation-preview-1280.png",
+      ".settings-ui-artifacts/legacy-reconciliation-preview-390-bounds.json",
+      ".settings-ui-artifacts/legacy-reconciliation-preview-1280-bounds.json",
+      ".settings-ui-artifacts/legacy-reconciliation-preview-390-upper-viewport.png",
+      ".settings-ui-artifacts/legacy-reconciliation-preview-390-lower-viewport.png"
+    ],
+    "missing": "error",
+    "output": "evidence_legacy_reconciliation_preview_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "legacy-reconciliation-preview-built-page.test.ts",
+        "witness": "legacy-reconciliation-preview",
+        "paths": [
+          ".settings-ui-artifacts/legacy-reconciliation-preview-390.png",
+          ".settings-ui-artifacts/legacy-reconciliation-preview-1280.png",
+          ".settings-ui-artifacts/legacy-reconciliation-preview-390-bounds.json",
+          ".settings-ui-artifacts/legacy-reconciliation-preview-1280-bounds.json",
+          ".settings-ui-artifacts/legacy-reconciliation-preview-390-upper-viewport.png",
+          ".settings-ui-artifacts/legacy-reconciliation-preview-390-lower-viewport.png"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-cases-navigation-ui",
+    "paths": [
+      ".settings-ui-artifacts/patient-cases-navigation-1280.png",
+      ".settings-ui-artifacts/patient-cases-navigation-390.png",
+      ".settings-ui-artifacts/patient-cases-navigation-1280-bounds.json",
+      ".settings-ui-artifacts/patient-cases-navigation-390-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_cases_navigation_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-cases-navigation-ui.test.ts",
+        "witness": "patient-cases-navigation",
+        "paths": [
+          ".settings-ui-artifacts/patient-cases-navigation-1280.png",
+          ".settings-ui-artifacts/patient-cases-navigation-390.png",
+          ".settings-ui-artifacts/patient-cases-navigation-1280-bounds.json",
+          ".settings-ui-artifacts/patient-cases-navigation-390-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "dental-chart-read-retry-ui",
+    "paths": [
+      ".settings-ui-artifacts/dental-chart-ready-390.png",
+      ".settings-ui-artifacts/dental-chart-ready-1280.png",
+      ".settings-ui-artifacts/dental-chart-ready-390-bounds.json",
+      ".settings-ui-artifacts/dental-chart-ready-1280-bounds.json",
+      ".settings-ui-artifacts/dental-chart-error-390.png",
+      ".settings-ui-artifacts/dental-chart-error-1280.png",
+      ".settings-ui-artifacts/dental-chart-error-390-bounds.json",
+      ".settings-ui-artifacts/dental-chart-error-1280-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_dental_chart_read_retry_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "dental-chart-built-page.test.ts",
+        "witness": "dental-chart-${state}",
+        "paths": [
+          ".settings-ui-artifacts/dental-chart-ready-390.png",
+          ".settings-ui-artifacts/dental-chart-ready-1280.png",
+          ".settings-ui-artifacts/dental-chart-ready-390-bounds.json",
+          ".settings-ui-artifacts/dental-chart-ready-1280-bounds.json",
+          ".settings-ui-artifacts/dental-chart-error-390.png",
+          ".settings-ui-artifacts/dental-chart-error-1280.png",
+          ".settings-ui-artifacts/dental-chart-error-390-bounds.json",
+          ".settings-ui-artifacts/dental-chart-error-1280-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "ortho-prescription-truth-ui",
+    "paths": [
+      ".settings-ui-artifacts/ortho-prescription-unrecorded-390.png",
+      ".settings-ui-artifacts/ortho-prescription-unrecorded-1280.png",
+      ".settings-ui-artifacts/ortho-prescription-closed-custom-390.png",
+      ".settings-ui-artifacts/ortho-prescription-closed-custom-1280.png",
+      ".settings-ui-artifacts/ortho-prescription-390-bounds.json",
+      ".settings-ui-artifacts/ortho-prescription-1280-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_ortho_prescription_truth_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "ortho-prescription-truth-built-page.test.ts",
+        "witness": "ortho-prescription-${kind}",
+        "paths": [
+          ".settings-ui-artifacts/ortho-prescription-unrecorded-390.png",
+          ".settings-ui-artifacts/ortho-prescription-unrecorded-1280.png",
+          ".settings-ui-artifacts/ortho-prescription-closed-custom-390.png",
+          ".settings-ui-artifacts/ortho-prescription-closed-custom-1280.png",
+          ".settings-ui-artifacts/ortho-prescription-390-bounds.json",
+          ".settings-ui-artifacts/ortho-prescription-1280-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "ortho-booking-default-ui",
+    "paths": [
+      ".settings-ui-artifacts/ortho-booking-service-390.png",
+      ".settings-ui-artifacts/ortho-booking-service-1280.png",
+      ".settings-ui-artifacts/ortho-booking-duration-390.png",
+      ".settings-ui-artifacts/ortho-booking-duration-1280.png",
+      ".settings-ui-artifacts/ortho-booking-390-bounds.json",
+      ".settings-ui-artifacts/ortho-booking-1280-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_ortho_booking_default_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "ortho-followup-booking-default-built-page.test.ts",
+        "witness": "ortho-booking-service",
+        "paths": [
+          ".settings-ui-artifacts/ortho-booking-service-390.png",
+          ".settings-ui-artifacts/ortho-booking-service-1280.png",
+          ".settings-ui-artifacts/ortho-booking-duration-390.png",
+          ".settings-ui-artifacts/ortho-booking-duration-1280.png",
+          ".settings-ui-artifacts/ortho-booking-390-bounds.json",
+          ".settings-ui-artifacts/ortho-booking-1280-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "recall-mutation-refusal-ui",
+    "paths": [
+      ".settings-ui-artifacts/recall-refusal-390.png",
+      ".settings-ui-artifacts/recall-refusal-1280.png",
+      ".settings-ui-artifacts/recall-retry-390.png",
+      ".settings-ui-artifacts/recall-retry-1280.png",
+      ".settings-ui-artifacts/recall-refusal-390-bounds.json",
+      ".settings-ui-artifacts/recall-refusal-1280-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_recall_mutation_refusal_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "recall-mutation-refusal-ui.test.ts",
+        "witness": "recall-refusal-",
+        "paths": [
+          ".settings-ui-artifacts/recall-refusal-390.png",
+          ".settings-ui-artifacts/recall-refusal-1280.png",
+          ".settings-ui-artifacts/recall-retry-390.png",
+          ".settings-ui-artifacts/recall-retry-1280.png",
+          ".settings-ui-artifacts/recall-refusal-390-bounds.json",
+          ".settings-ui-artifacts/recall-refusal-1280-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "patient-lab-status-refusal-ui",
+    "paths": [
+      ".settings-ui-artifacts/lab-status-refusal-390.png",
+      ".settings-ui-artifacts/lab-status-refusal-1280.png",
+      ".settings-ui-artifacts/lab-status-retry-390.png",
+      ".settings-ui-artifacts/lab-status-retry-1280.png",
+      ".settings-ui-artifacts/lab-status-refusal-390-bounds.json",
+      ".settings-ui-artifacts/lab-status-refusal-1280-bounds.json"
+    ],
+    "missing": "error",
+    "output": "evidence_patient_lab_status_refusal_ui",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "patient-lab-status-refusal-ui.test.ts",
+        "witness": "lab-status-refusal",
+        "paths": [
+          ".settings-ui-artifacts/lab-status-refusal-390.png",
+          ".settings-ui-artifacts/lab-status-refusal-1280.png",
+          ".settings-ui-artifacts/lab-status-retry-390.png",
+          ".settings-ui-artifacts/lab-status-retry-1280.png",
+          ".settings-ui-artifacts/lab-status-refusal-390-bounds.json",
+          ".settings-ui-artifacts/lab-status-refusal-1280-bounds.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  },
+  {
+    "name": "studio-financial-print-comparison",
+    "paths": [
+      ".settings-ui-artifacts/studio-finance/invoice-YER.pdf",
+      ".settings-ui-artifacts/studio-finance/invoice-YER.png",
+      ".settings-ui-artifacts/studio-finance/receipt-YER.pdf",
+      ".settings-ui-artifacts/studio-finance/receipt-YER.png",
+      ".settings-ui-artifacts/studio-finance/invoice-SAR.pdf",
+      ".settings-ui-artifacts/studio-finance/invoice-SAR.png",
+      ".settings-ui-artifacts/studio-finance/receipt-SAR.pdf",
+      ".settings-ui-artifacts/studio-finance/receipt-SAR.png",
+      ".settings-ui-artifacts/studio-finance/invoice-USD.pdf",
+      ".settings-ui-artifacts/studio-finance/invoice-USD.png",
+      ".settings-ui-artifacts/studio-finance/receipt-USD.pdf",
+      ".settings-ui-artifacts/studio-finance/receipt-USD.png",
+      ".settings-ui-artifacts/studio-finance/patient-statement.pdf",
+      ".settings-ui-artifacts/studio-finance/patient-statement.png",
+      ".settings-ui-artifacts/studio-finance/party-statement.pdf",
+      ".settings-ui-artifacts/studio-finance/party-statement.png",
+      ".settings-ui-artifacts/studio-finance/collections.pdf",
+      ".settings-ui-artifacts/studio-finance/collections.png",
+      ".settings-ui-artifacts/studio-finance/daily-outflow.pdf",
+      ".settings-ui-artifacts/studio-finance/daily-outflow.png",
+      ".settings-ui-artifacts/studio-finance/expense-payees.pdf",
+      ".settings-ui-artifacts/studio-finance/expense-payees.png",
+      ".settings-ui-artifacts/studio-finance/comparison.json"
+    ],
+    "missing": "error",
+    "output": "evidence_studio_financial_print",
+    "scope": "normal",
+    "producers": [
+      {
+        "test": "studio-financial-print-parity.test.ts",
+        "witness": "STUDIO_FINANCIAL_EVIDENCE_DIRECTORY",
+        "paths": [
+          ".settings-ui-artifacts/studio-finance/invoice-YER.pdf",
+          ".settings-ui-artifacts/studio-finance/invoice-YER.png",
+          ".settings-ui-artifacts/studio-finance/receipt-YER.pdf",
+          ".settings-ui-artifacts/studio-finance/receipt-YER.png",
+          ".settings-ui-artifacts/studio-finance/invoice-SAR.pdf",
+          ".settings-ui-artifacts/studio-finance/invoice-SAR.png",
+          ".settings-ui-artifacts/studio-finance/receipt-SAR.pdf",
+          ".settings-ui-artifacts/studio-finance/receipt-SAR.png",
+          ".settings-ui-artifacts/studio-finance/invoice-USD.pdf",
+          ".settings-ui-artifacts/studio-finance/invoice-USD.png",
+          ".settings-ui-artifacts/studio-finance/receipt-USD.pdf",
+          ".settings-ui-artifacts/studio-finance/receipt-USD.png",
+          ".settings-ui-artifacts/studio-finance/patient-statement.pdf",
+          ".settings-ui-artifacts/studio-finance/patient-statement.png",
+          ".settings-ui-artifacts/studio-finance/party-statement.pdf",
+          ".settings-ui-artifacts/studio-finance/party-statement.png",
+          ".settings-ui-artifacts/studio-finance/collections.pdf",
+          ".settings-ui-artifacts/studio-finance/collections.png",
+          ".settings-ui-artifacts/studio-finance/daily-outflow.pdf",
+          ".settings-ui-artifacts/studio-finance/daily-outflow.png",
+          ".settings-ui-artifacts/studio-finance/expense-payees.pdf",
+          ".settings-ui-artifacts/studio-finance/expense-payees.png",
+          ".settings-ui-artifacts/studio-finance/comparison.json"
+        ]
+      }
+    ],
+    "includeHidden": "true",
+    "retentionDays": "7"
+  }
+]

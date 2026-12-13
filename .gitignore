@@ -1,0 +1,27 @@
+node_modules/
+.next/
+.preflight/
+.preflight-build-*/
+.env
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+backups/
+
+# إعدادات Claude Code المحلية — للجهاز لا للمستودع
+.claude/settings.local.json
+
+# ملفّات الأشعة المحلية — لا تدخل المستودع
+.data/
+
+# تخزين اختبارات الأمن HTTP المعزول (P2/S14)
+.sec-http-storage/
+.sec-http-state.json
+.settings-ui-artifacts/
+
+# Generated, allowlisted dependency security evidence
+.dependency-audit/
+
+# Local export archives
+*.zip
+*.tar.gz

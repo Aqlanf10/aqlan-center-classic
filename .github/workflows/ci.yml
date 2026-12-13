@@ -1,0 +1,1352 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "feat/**", "hardening/**", "integration/studio-baseline-full-governance-20261204"]
+  workflow_dispatch:
+    inputs:
+      previous_http_run:
+        description: 'Optional run ID whose sanitized HTTP failure locations should be compared'
+        type: string
+        required: false
+
+# Only the reviewed experimental maintenance PR switches from the merge ref to
+# its immutable head. Other PRs retain the existing merge-checkout semantics.
+env:
+  ENROLLMENT_CI_SOURCE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/experimental-system-maintenance-20261210' && github.event.pull_request.head.sha || github.sha }}
+
+concurrency:
+  # Comparing archived results must not cancel the evidence-producing run.
+  group: ci-${{ github.ref }}${{ inputs.previous_http_run && format('-compare-{0}', inputs.previous_http_run) || '' }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    permissions:
+      contents: read
+      actions: read
+    name: Typecheck, Lint, Unit, Audit, Build
+    runs-on: ubuntu-latest
+    # Code/unit/audit/build gates; DB integration and hosted HTTP have isolated runners.
+    timeout-minutes: 75
+
+    env:
+      # Build and unit tests do not open a database connection. The placeholder
+      # prevents accidental use of a real Railway URL in CI.
+      # اختبارات تكامل PostgreSQL الحقيقية (test:postgres) — قاعدة الخدمة المعزولة.
+      CLINIC_TIME_ZONE: Asia/Aden
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+          persist-credentials: false
+      - name: Verify exact checkout ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+        env:
+          EXPECTED_CHECKOUT_SHA: ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+        run: |
+          test -n "$EXPECTED_CHECKOUT_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_CHECKOUT_SHA"
+          test -z "$(git status --porcelain)"
+
+      - name: Generate isolated job credentials
+        run: node scripts/ci-isolated-environment.mjs
+
+      - name: Read previous sanitized HTTP locations for this investigation
+        if: github.event_name == 'workflow_dispatch' && inputs.previous_http_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.previous_http_run }}
+          pattern: http-security-test-locations-*
+          path: ${{ runner.temp }}/previous-http-locations
+
+      - name: Publish previous HTTP failure locations
+        if: github.event_name == 'workflow_dispatch' && inputs.previous_http_run != ''
+        run: |
+          for report in "$RUNNER_TEMP"/previous-http-locations/*/http-security-locations.json; do
+            test -f "$report" && node scripts/sanitize-http-test-report.mjs --locations "$report"
+          done
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # npm bundled with Node 22 still calls the retired quick-audit endpoint
+      # (POST /-/npm/v1/security/audits/quick), which the npm registry now
+      # answers with 400 Bad Request — the audit step then fails with no
+      # vulnerability at all. npm v11 uses the replacement bulk advisory
+      # endpoint, so the audit keeps guarding dependencies as before.
+      - name: Upgrade npm to bulk advisory endpoint
+        run: npm install -g npm@11.21.1
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      # (TD-02) عقد البيئة قبل أي بوابة: إصدار Node داخل العقد، npm داخل النطاق،
+      # التوقيت التعاقدي Asia/Aden، وروابط القواعد محلية آمنة — يفشل مغلقًا عند
+      # أول انجراف بين ملفات العقد (engines/.nvmrc/CI) نفسها. ساكن بالكامل:
+      # لا يفتح قاعدة ولا ينزّل شيئًا.
+      - name: Verify environment contract
+        run: npm run verify:environment
+
+      - name: Typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run typecheck
+
+      # Phase 1A introduced ESLint primarily as a correctness guardrail
+      # (not a formatting campaign). Keep it mandatory in CI so hook-rule
+      # regressions cannot pass typecheck/build unnoticed.
+      - name: Lint
+        run: npm run lint
+
+      # (P-01) حارس تجميع المال — لا جمع عبر العملات في كود المنتج: أي SUM
+      # على أعمدة المال بلا بعد العملة يفشل البناء (انحدار P0-1).
+      - name: Money aggregation guard
+        run: npm run scan:money
+
+      - name: Unit tests
+        run: npm test -- --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ runner.temp }}/unit-counts.json
+
+      - name: Publish unit test counts
+        if: always()
+        run: |
+          report="${{ runner.temp }}/unit-counts.json"
+          if test -f "$report"; then node scripts/ci-test-counts.mjs "$report" unit; fi
+
+      - name: Dependency audit
+        # Preserve complete raw reports. Only the exact reviewed braces advisory
+        # may receive a disposition after independent fail-closed verification;
+        # every other advisory, malformed report or failed lookup blocks.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node --import tsx scripts/ci-audit.mjs
+
+      - name: Upload exact dependency audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scoped-dependency-audit
+          path: |
+            .dependency-audit/full-attempt-1.json
+            .dependency-audit/full-attempt-1.stderr.txt
+            .dependency-audit/full-attempt-1.process.json
+            .dependency-audit/full-attempt-2.json
+            .dependency-audit/full-attempt-2.stderr.txt
+            .dependency-audit/full-attempt-2.process.json
+            .dependency-audit/full-attempt-3.json
+            .dependency-audit/full-attempt-3.stderr.txt
+            .dependency-audit/full-attempt-3.process.json
+            .dependency-audit/production-attempt-1.json
+            .dependency-audit/production-attempt-1.stderr.txt
+            .dependency-audit/production-attempt-1.process.json
+            .dependency-audit/production-attempt-2.json
+            .dependency-audit/production-attempt-2.stderr.txt
+            .dependency-audit/production-attempt-2.process.json
+            .dependency-audit/production-attempt-3.json
+            .dependency-audit/production-attempt-3.stderr.txt
+            .dependency-audit/production-attempt-3.process.json
+            .dependency-audit/exception-proof.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # (P2-FIX-2) عدّاء انحدار قارئات الأجسام — إلزامي: أي request.json()
+      # خام في app/api يفشل البناء؛ كل القراءة عبر readJsonBody المحدود (S8).
+      - name: Raw body parser scanner
+        run: npm run ci:scan:body
+
+      - name: Production build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build
+
+      - name: Build and smoke-test read-only preflight artifact
+        run: npm run build:preflight
+
+      - name: Verify braces absence in actual runtime artifacts
+        run: node scripts/verify-braces-runtime.mjs
+
+      - name: Verify lint tooling absence in actual runtime artifacts
+        run: node scripts/dependency-security/verify-lint-tooling-runtime.mjs
+
+      - name: Upload exact runtime dependency proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: braces-runtime-absence
+          path: |
+            .dependency-audit/runtime-proof.json
+            .dependency-audit/lint-tooling-runtime-proof.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+
+  # DB tests, schema provenance and operational DB journeys run on their own
+  # disposable PostgreSQL 18 service; never against a deployed clinic database.
+  postgres_integration:
+    name: PostgreSQL 18 integration (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    services:
+      # (P1.3/P1.22) PostgreSQL حقيقي لاختبارات التكامل والتزامن والاستعادة —
+      # ليست اختيارية: التزامن المالي لا يُثبت على PGlite أحادي الاتصال.
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+          POSTGRES_DB: aqlan_p1_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # Build and unit tests do not open a database connection. The placeholder
+      # prevents accidental use of a real Railway URL in CI.
+      # اختبارات تكامل PostgreSQL الحقيقية (test:postgres) — قاعدة الخدمة المعزولة.
+      CLINIC_TIME_ZONE: Asia/Aden
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+          persist-credentials: false
+      - name: Verify exact checkout ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+        env:
+          EXPECTED_CHECKOUT_SHA: ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+        run: |
+          test -n "$EXPECTED_CHECKOUT_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_CHECKOUT_SHA"
+          test -z "$(git status --porcelain)"
+      - name: Generate isolated job credentials
+        env:
+          CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: node scripts/ci-isolated-environment.mjs
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Upgrade npm to bulk advisory endpoint
+        run: npm install -g npm@11.21.1
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify environment contract
+        run: npm run verify:environment
+      - name: Verify isolated PostgreSQL 18 server version
+        run: |
+          node --input-type=module <<'NODE'
+          import {Client} from 'pg';
+          const u = new URL(process.env.TEST_DATABASE_URL);
+          if (u.hostname !== '127.0.0.1' || u.port !== '5432' || u.pathname !== '/aqlan_p1_test') {
+            throw new Error('Unexpected PostgreSQL integration target');
+          }
+          const c = new Client({connectionString:u.toString(),ssl:false});
+          await c.connect();
+          try {
+            const r = await c.query('SHOW server_version_num');
+            if (Number(r.rows[0].server_version_num) !== 180006) throw new Error('PostgreSQL 18.6 required');
+          } finally { await c.end(); }
+          NODE
+      - name: Build the Railway Dockerfile to its final runner image
+        if: matrix.shard == 2
+        run: |
+          docker build --file Dockerfile --target runner --iidfile "$RUNNER_TEMP/aqlan-runner.iid" .
+          image="$(cat "$RUNNER_TEMP/aqlan-runner.iid")"
+          echo "REHEARSAL_IMAGE_ID=$image" >> "$GITHUB_ENV"
+          echo "Tested Docker runner for $GITHUB_SHA: $image" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check out the immutable Studio runtime for the historical boot rehearsal
+        if: matrix.shard == 2
+        uses: actions/checkout@v7
+        with:
+          ref: 53c4be78563dede5f57568d3f3acf26039f201c2
+          path: .historical-studio
+          persist-credentials: false
+          sparse-checkout: |
+            lib
+            migrations
+            schema
+      - name: Check out the immutable PR 53 runtime and registry for upgrade
+        if: matrix.shard == 2
+        uses: actions/checkout@v7
+        with:
+          ref: 9c132cb4616d11c3251a5b478c35687ae189423d
+          path: .historical-pr53
+          persist-credentials: false
+          sparse-checkout: |
+            lib
+            migrations
+            schema
+      - name: Install pinned Chromium for the deployment image rehearsal
+        if: matrix.shard == 2
+        run: npx playwright install --with-deps chromium
+
+      - name: Verify deployed image login, restart, lab billing and restored numbering on PostgreSQL 18.6
+        if: matrix.shard == 2
+        env:
+          NODE_ENV: test
+          USE_LOCAL_DB: "false"
+          PR53_TEST_CHECKOUT: ${{ github.workspace }}/.historical-pr53
+          STUDIO_TEST_CHECKOUT: ${{ github.workspace }}/.historical-studio
+        run: node --import tsx __tests__/fixtures/experimental-registry/rehearse-built-login.ts
+
+      - name: Upload image lab browser evidence
+        if: matrix.shard == 2 && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-image-lab-browser
+          path: ${{ runner.temp }}/studio-lab-browser/*.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: PostgreSQL integration tests
+        env:
+          # Explicit fixture reset opt-in for this disposable service database only.
+          # Standalone category-history proof and ordinary invocations refuse nonempty schemas.
+          CATEGORY_HISTORY_CI_DISPOSABLE_FIXTURE: "1"
+          MANUAL_CASH_CI_DISPOSABLE_FIXTURE: "1"
+        # P1.22: إلزامي لا اختياري — إثبات التزامن المالي (الإقرارات، الدفعات،
+        # الردود، WAC) وتدريب الاستعادة على قاعدة حقيقية معزولة.
+        run: npm run test:postgres -- --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ runner.temp }}/postgres-counts.json --shard=${{ matrix.shard }}/2
+
+      - name: Publish postgres test counts
+        if: always()
+        run: |
+          report="${{ runner.temp }}/postgres-counts.json"
+          if test -f "$report"; then node scripts/ci-test-counts.mjs "$report" postgres-${{ matrix.shard }}; fi
+
+      # (P0) رحلات التحقق التشغيلية — إلزامية لا اختيارية.
+      #
+      # الأنواعُ والاختباراتُ والبناءُ تُثبت أن البرنامج **يُترجم**، لا أنه يعمل. وقد
+      # كان هذا الفحص يخضرّ بينما خمسٌ من ثماني عشرة رحلةً تشغيلية ساقطة — لأنه لم
+      # يكن يشغّل أيًّا منها. `verify:ci` يشغّلها كلها بترتيب مراحلها ويفشل البناء
+      # إن سقطت واحدة أو تُخطّيت لنقص بيئة.
+      #
+      # DATABASE_URL هنا قاعدةُ الصيانة `postgres` لا قاعدةُ بيانات: كل رحلةٍ تنشئ
+      # قاعدتها المؤقتة باسمٍ فريد وتهدمها في finally، فلا تلمس شيئًا مشتركًا ولا
+      # تتنازع رحلتان صفًّا واحدًا.
+      # عقد المخطط الحالي يُولَّد هنا على PostgreSQL 18 — عقد الاختبار/التطوير/
+      # التدرّج المدعوم (major الإنتاج على Railway غير مثبتٍ من المستودع ولا
+      # يُدَّعى) — ويُرفع أثرًا. والبوّابة نفسها في verify:schema أدناه.
+      # (التصحيح النهائي) المقارنة البنيوية الحتمية قبل الاستعادة: النسخة
+      # الطازجة تقابل الملتزم من HEAD — أي فرقٍ بنيوي (جدول/عمود/نوع/قيد/
+      # فهرس/مُشغِّل/عدّاد) يُفشل البناء بـ SCHEMA_CONTRACT_DRIFT قبل أن
+      # يستعاد الملف الملتزم بشجرة العمل. مصدر minor للخادم (18.4 مقابل 18.6)
+      # لا يُفشل وحده — البنية هي المقيس.
+      - name: Generate current schema contract on PostgreSQL 18
+        if: matrix.shard == 1
+        env:
+          DATABASE_URL: ${{ env.CI_MAINTENANCE_DATABASE_URL }}
+        run: |
+          git show HEAD:schema/current-schema-contract.pg18.json > /tmp/committed-schema-contract.pg18.json
+          npm run schema:contract
+          cp schema/current-schema-contract.pg18.json /tmp/current-schema-contract.pg18.json
+          npm run schema:contract:verify -- --fresh /tmp/current-schema-contract.pg18.json --committed /tmp/committed-schema-contract.pg18.json
+          git checkout -- schema/current-schema-contract.pg18.json
+
+      - name: Upload PostgreSQL 18 schema contract
+        if: matrix.shard == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: current-schema-contract-pg18
+          path: /tmp/current-schema-contract.pg18.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Characterize schema ownership on ephemeral PostgreSQL 18
+        if: matrix.shard == 1
+        env:
+          SCHEMA_OWNERSHIP_SOURCE_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: npm run schema:ownership:verify -- --output /tmp/schema-ownership-characterization.json
+
+      - name: Upload schema ownership characterization
+        if: always() && matrix.shard == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: schema-ownership-characterization-pg18
+          path: /tmp/schema-ownership-characterization.json
+          # Earlier mandatory gates can stop before characterization creates the file.
+          # The characterization step itself remains fail-closed when it runs.
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Operational verification journeys
+        if: matrix.shard == 1
+        env:
+          DATABASE_URL: ${{ env.CI_MAINTENANCE_DATABASE_URL }}
+        run: npm run verify:ci
+
+      # Final Production Gate: bootstrap a deterministic baseline manifest on
+      # the supported CI/test/staging contract major (PostgreSQL 18). This step
+      # uses only the CI DB; the generated file is an artifact for provenance,
+      # not deployed. The production PostgreSQL major on Railway is NOT
+      # verified from this repository and is deliberately not claimed here.
+      - name: Generate PostgreSQL 18 baseline manifest candidate
+        if: matrix.shard == 1
+        run: npm run db:baseline:manifest -- --output /tmp/baseline-schema-manifest.json
+
+      # المرجع الثابت هو الملف الملتزم schema/baseline-schema-manifest.pg18.json:
+      # أي اختلاف بين توليد 0001 الطازج والملف الملتزم يفشل CI — تعديل 0001
+      # يتطلب إعادة توليد الملف واعتمادها بمراجعة صريحة.
+      - name: Verify committed baseline manifest against fresh generation
+        if: matrix.shard == 1
+        run: npm run db:baseline:manifest:verify -- --fresh /tmp/baseline-schema-manifest.json
+
+      - name: Upload baseline manifest candidate
+        if: matrix.shard == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-schema-manifest-pg18
+          path: /tmp/baseline-schema-manifest.json
+          if-no-files-found: error
+          retention-days: 7
+
+
+  # Hosted browser/HTTP starts only after the independently required code/build gate.
+  # It still rebuilds in its own runner with its own disposable PostgreSQL service.
+  # Nothing from the serial security suite is omitted or marked continue-on-error.
+  security_http:
+    name: Built-app HTTP security and hosted browser (${{ matrix.shard }}/2)
+    needs: [quality]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+          POSTGRES_DB: aqlan_p1_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      CLINIC_TIME_ZONE: Asia/Aden
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+          persist-credentials: false
+      - name: Verify exact checkout ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+        env:
+          EXPECTED_CHECKOUT_SHA: ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+        run: |
+          test -n "$EXPECTED_CHECKOUT_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_CHECKOUT_SHA"
+          test -z "$(git status --porcelain)"
+      - name: Generate isolated job credentials
+        env:
+          CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: node scripts/ci-isolated-environment.mjs
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Upgrade npm to bulk advisory endpoint
+        run: npm install -g npm@11.21.1
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify environment contract
+        run: npm run verify:environment
+      - name: Assign test and evidence ownership for this HTTP shard
+        id: http_evidence_owners
+        run: node scripts/dependency-security/http-evidence-ownership.mjs --assign ${{ matrix.shard }}
+      - name: Production build for built-app HTTP tests
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build
+      - name: Build read-only preflight artifact for HTTP runtime verification
+        run: npm run build:preflight
+      - name: Verify built-app runtime dependency boundaries
+        run: |
+          node scripts/verify-braces-runtime.mjs
+          node scripts/dependency-security/verify-lint-tooling-runtime.mjs
+      # (P2/S14) اختبارات الأمن على HTTP الحقيقي — إلزامية لا اختيارية:
+      # رؤوس الأمن وCSP وnonce وCSRF/Origin وحدود الأجسام والمعدل ومصفوفة
+      # RBAC/BOLA لا تُثبت إلا على تطبيق مبنيّ فعليًّا خلف HTTP حقيقي، على
+      # القاعدة المعزولة نفسها (قاعدة خدمة CI) — لا في وحدات محاكاة.
+      - name: Install Chromium for Settings browser journey
+        run: npx playwright install --with-deps chromium
+
+      - name: Verify overlapping OrthoCore questionnaire saves on mobile and desktop
+        if: matrix.shard == 1
+        run: node --import tsx scripts/qa/ortho-questionnaire.mjs
+
+      - name: Install PDF text inspection tool
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends poppler-utils
+
+      - name: HTTP security integration tests
+        env:
+          STUDIO_FINANCIAL_EVIDENCE_DIRECTORY: .settings-ui-artifacts/studio-finance
+          HR_EVIDENCE_DIR: /tmp/hr-evidence
+        # Raw JSON stays runner-local. Preserve Vitest's original exit status.
+        run: npm run test:security-http -- --reporter=default --reporter=json --outputFile.json=${{ runner.temp }}/http-security-raw.json --includeTaskLocation --shard=${{ matrix.shard }}/2
+
+      - name: Publish security HTTP test counts
+        if: always()
+        run: |
+          report="${{ runner.temp }}/http-security-raw.json"
+          if test -f "$report"; then node scripts/ci-test-counts.mjs "$report" security-${{ matrix.shard }}; fi
+
+      - name: Sanitize security HTTP test locations
+        if: always()
+        run: node scripts/sanitize-http-test-report.mjs "${{ runner.temp }}/http-security-raw.json" "${{ runner.temp }}/http-security-locations.json"
+
+      - name: Upload security HTTP test locations only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: http-security-test-locations-${{ matrix.shard }}
+          path: ${{ runner.temp }}/http-security-locations.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Isolated inventory proposal HTTP tests (explicit opt-in)
+        env:
+          INVENTORY_SCHEMA_TEST: "1"
+        # Raw JSON stays runner-local. Preserve Vitest's original exit status.
+        run: npm run test:security-http -- --reporter=default --reporter=json --outputFile.json=${{ runner.temp }}/http-inventory-raw.json --includeTaskLocation
+
+      - name: Publish inventory HTTP test counts
+        if: always()
+        run: |
+          report="${{ runner.temp }}/http-inventory-raw.json"
+          if test -f "$report"; then node scripts/ci-test-counts.mjs "$report" inventory-${{ matrix.shard }}; fi
+
+      - name: Sanitize inventory HTTP test locations
+        if: always()
+        run: node scripts/sanitize-http-test-report.mjs "${{ runner.temp }}/http-inventory-raw.json" "${{ runner.temp }}/http-inventory-locations.json"
+
+      - name: Upload inventory HTTP test locations only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: http-inventory-test-locations-${{ matrix.shard }}
+          path: ${{ runner.temp }}/http-inventory-locations.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require every evidence path owned by this HTTP shard
+        if: always() && steps.http_evidence_owners.outcome == 'success'
+        run: node scripts/dependency-security/http-evidence-ownership.mjs --verify ${{ matrix.shard }}
+
+      # Four pristine unauthenticated login views only, before any credentials.
+      # Never upload cookies, browser storage, traces, videos, or broad directories.
+      - name: Upload official-identity login screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_login_reference_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: login-reference-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_login_reference_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Five exact real-app synthetic invoice views and bounded geometry only.
+      # No browser state, cookies, traces, databases, or broad directory upload.
+      - name: Upload grouped invoice entry evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_invoice_grouped_entry_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: invoice-grouped-entry-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_invoice_grouped_entry_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload leadership hub synthetic visual and loading evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_leadership_hub_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: leadership-hub-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_leadership_hub_ui_paths }}
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exactly four actual-viewport screenshots from the owned synthetic fixture.
+      # No cookies, browser state, traces, database dumps, or clinic records.
+      - name: Upload laboratory backlog desktop and mobile evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_lab_open_backlog_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-open-backlog-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_lab_open_backlog_ui_paths }}
+          if-no-files-found: error
+          retention-days: 7
+
+      # Explicit synthetic HR viewports/PDFs only; no browser state, cookies,
+      # traces, database dumps or employee data from an external environment.
+      - name: Upload employee workflow evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_hr_workflow_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hr-workflow-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_hr_workflow_ui_paths }}
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exactly three intercepted synthetic report screenshots; no live clinic data,
+      # traces, browser storage, or broad artifact directory uploads.
+      - name: Upload daily report selected-date screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_daily_report_selected_date_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-report-selected-date-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_daily_report_selected_date_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic daily-report design evidence only: viewport captures at
+      # 1280/390 with a 320 boundary check, the four state screens, and the real
+      # paginated A4 PDF. No live clinic data, traces, or broad directory uploads.
+      - name: Upload daily report design evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_daily_report_design_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-report-design-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_daily_report_design_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic statement fixtures only; never upload real patient ledgers.
+      - name: Upload patient statement cutoff screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_statement_cutoff_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-statement-cutoff-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_statement_cutoff_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only these two synthetic fixture screenshots are allowed from the hidden
+      # directory; never upload the directory broadly or include environment files.
+      - name: Upload lab pricing UI screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_lab_pricing_ui_screenshots == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-pricing-ui-screenshots-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_lab_pricing_ui_screenshots_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Allowlist only the synthetic pending-booking panels; no real patient data.
+      - name: Upload pending booking UI screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_quick_booking_frozen_ui_screenshots == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: quick-booking-frozen-ui-screenshots-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_quick_booking_frozen_ui_screenshots_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic prescription-context viewport captures and native bounds only.
+      # No real patients, traces, HAR, cookies, browser state, or broad uploads.
+      - name: Upload prescription patient context evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_prescription_patient_context_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prescription-patient-context-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_prescription_patient_context_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only the synthetic prescription draft, never real clinical data.
+      - name: Upload prescription diagnosis UI screenshot
+        if: always() && steps.http_evidence_owners.outputs.evidence_prescription_diagnosis_ui_screenshot == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prescription-diagnosis-ui-screenshot-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_prescription_diagnosis_ui_screenshot_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Real built-route reads from owned ephemeral synthetic fixtures only.
+      - name: Upload positive print route evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_positive_print_routes_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: positive-print-routes-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_positive_print_routes_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Allowlist only the synthetic projected financial report, never live data.
+      - name: Upload finance report visibility screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_finance_report_visibility_ui_screenshots == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: finance-report-visibility-ui-screenshots-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_finance_report_visibility_ui_screenshots_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only synthetic shift read/draft screenshots; no real financial data.
+      - name: Upload finance shift read UI screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_finance_shift_read_ui_screenshots == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: finance-shift-read-ui-screenshots-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_finance_shift_read_ui_screenshots_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only these three synthetic catalogue/report-containment panels are allowed.
+      - name: Upload expense catalogue visibility screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_expense_catalogue_visibility_ui_screenshots == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: expense-catalogue-visibility-ui-screenshots-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_expense_catalogue_visibility_ui_screenshots_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic dossier fixtures only; no real clinical records or broad uploads.
+      - name: Upload patient dossier ENDO print artifacts
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_dossier_endo_print_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-dossier-endo-print-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_dossier_endo_print_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic current-statement browser/PDF evidence only.
+      - name: Upload current patient statement print artifacts
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_statement_current_print_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-statement-current-print-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_statement_current_print_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Synthetic fixtures from the statement workflow only; no session state or live patient files.
+      - name: Upload patient statement preview and local export evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_statement_workflow_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-statement-workflow-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_statement_workflow_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic portal fallback and SAR PDF evidence only. No session state,
+      # cookies, traces, database dump, or broad directory upload.
+      - name: Upload portal historical statement evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_portal_historical_details_evidence == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-historical-details-evidence-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_portal_historical_details_evidence_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only the synthetic clinical-note containment fixture is allowlisted.
+      - name: Upload pending clinical notes UI screenshot
+        if: always() && steps.http_evidence_owners.outputs.evidence_clinical_visit_pending_notes_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinical-visit-pending-notes-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_clinical_visit_pending_notes_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic patient/Today owner fixtures only. Never upload the
+      # directory, real patient records, traces, HAR, cookies or browser state.
+      - name: Upload clinical visit owner UI screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_clinical_visit_owner_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinical-visit-owner-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_clinical_visit_owner_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only standalone orthodontic wire fixtures and geometry; no real records,
+      # traces, HAR, cookies, browser state, or artifact-directory uploads.
+      - name: Upload standalone orthodontic wire screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_ortho_adjustment_wire_defaults_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortho-adjustment-wire-defaults-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_ortho_adjustment_wire_defaults_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only synthetic orthodontic regimen fixtures and control geometry; never
+      # real records, traces, HAR, cookies, browser state, or whole directories.
+      - name: Upload orthodontic regimen screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_ortho_regimen_defaults_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortho-regimen-defaults-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_ortho_regimen_defaults_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exactly two synthetic saved-alert scenes; no clinical logs or browser state.
+      - name: Upload patient alert freshness screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_alert_freshness_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-alert-freshness-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_alert_freshness_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Synthetic case diagnosis reference only; no real patient data, traces,
+      # HAR, authentication state, browser storage, or whole-directory uploads.
+      - name: Upload case diagnosis reference screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_clinical_visit_diagnosis_reference_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinical-visit-diagnosis-reference-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_clinical_visit_diagnosis_reference_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only synthetic orthodontic visit entry fixtures, never live patient data.
+      - name: Upload orthodontic chairside entry screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_clinical_visit_ortho_entry_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinical-visit-ortho-entry-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_clinical_visit_ortho_entry_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only the synthetic read-only carry-forward screens, never real ledger data.
+      - name: Upload accounting carry-forward UI screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_accounting_carry_forward_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: accounting-carry-forward-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_accounting_carry_forward_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only these two synthetic manual-journal drafts, never real ledger data.
+      - name: Upload manual cash containment UI screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_manual_cash_containment_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-cash-containment-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_manual_cash_containment_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only the two synthetic patient-navigation draft fixtures are allowlisted.
+      - name: Upload patient navigation draft screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_navigation_draft_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-navigation-draft-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_navigation_draft_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only synthetic compact patient context fixtures; never real patient data.
+      - name: Upload compact patient context screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_compact_context_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-compact-context-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_compact_context_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only synthetic endodontic fixtures; never upload real patient records.
+      - name: Upload endodontics cockpit screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_endodontics_cockpit_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: endodontics-cockpit-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_endodontics_cockpit_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Bounded synthetic denial panel and retry-control geometry only.
+      - name: Upload endodontics reference read safety evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_endodontics_reference_read_safety_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: endodontics-reference-read-safety-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_endodontics_reference_read_safety_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic UI fixtures only; never upload real patient information.
+      - name: Upload cockpit UI screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_cockpit_readiness_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-cockpit-readiness-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_cockpit_readiness_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic UI fixtures only; never upload real patient information.
+      - name: Upload legacy UI screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_legacy_patient_guidance_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-patient-guidance-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_legacy_patient_guidance_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic diagnosis-case panels only; no broad directory upload.
+      - name: Upload orthodontic diagnosis case screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_ortho_diagnosis_case_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortho-diagnosis-case-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_ortho_diagnosis_case_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only the two synthetic archive reader panels; never upload the directory.
+      - name: Upload legacy archive reader screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_legacy_archive_reader_screenshots == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-archive-reader-screenshots-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_legacy_archive_reader_screenshots_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic agreement read-state fixtures only. Append to the
+      # existing job after real HTTP UI tests; preserve concurrent upload steps.
+      - name: Upload orthodontic agreement read-state screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_ortho_package_read_state_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortho-package-read-state-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_ortho_package_read_state_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic plan projections only; no real patient or receipt data.
+      - name: Upload plan payment visibility screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_plan_payment_visibility_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-payment-visibility-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_plan_payment_visibility_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Allowlist only synthetic unchanged-UI records viewport captures and bounds.
+      - name: Upload orthodontic record case screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_ortho_records_case_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortho-records-case-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_ortho_records_case_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic checklist panels; canonical classifier success and unavailable reads.
+      - name: Upload legacy checklist refresh screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_legacy_checklist_refresh_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-checklist-refresh-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_legacy_checklist_refresh_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic category editor panels; no real account or financial data.
+      - name: Upload commission category editor screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_commission_category_editor_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: commission-category-editor-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_commission_category_editor_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exactly two synthetic long-doctor phone captures. Native bounds are
+      # logged by the test; no broad directory, trace, HAR, or state uploads.
+      - name: Upload long doctor phone filter screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_phone_doctor_filter_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-doctor-filter-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_phone_doctor_filter_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic appointment cards only; no patient uploads, browser
+      # state, network traces, cookies, or broad artifact-directory additions.
+      - name: Upload compact appointment reminder screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_appointment_reminder_compact_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: appointment-reminder-compact-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_appointment_reminder_compact_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Settings UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: settings-ui-screenshots-${{ matrix.shard }}
+          path: .settings-ui-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Exact synthetic invoice-status rows and geometry only. No real records,
+      # traces, HAR, cookies, browser state or artifact-directory uploads.
+      - name: Upload reversed installment invoice label evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_invoice_recovery_labels_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-invoice-recovery-labels-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_invoice_recovery_labels_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+
+      - name: Upload orthodontic parent read safety acceptance
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_ortho_parent_read_safety_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-ortho-parent-read-safety-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_ortho_parent_read_safety_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exactly two synthetic built-page Ceph warnings; no real patients,
+      # traces, HAR, authentication state, or broad artifact uploads.
+      - name: Upload ceph pending-write uncertainty screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_ceph_post_uncertainty_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-ceph-post-uncertainty-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_ceph_post_uncertainty_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+
+      # Exactly two synthetic built-page scenes with unknown saved history and
+      # queued preview text. No real records, traces, HAR or authentication state.
+      - name: Upload orthodontic photo completeness screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_ortho_photo_completeness_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortho-photo-completeness-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_ortho_photo_completeness_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic /ortho board captures and decoded-link/geometry evidence.
+      # Never upload cookies, browser state, traces, HAR or a whole directory.
+      - name: Upload truthful orthodontic follow-up invitation evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_ortho_unbooked_followup_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortho-unbooked-followup-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_ortho_unbooked_followup_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic read-only planned case links and review cards only.
+      - name: Upload planned orthodontic case follow-up evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_ortho_planned_case_followup_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortho-planned-case-followup-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_ortho_planned_case_followup_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # One synthetic public call; no traces, cookies or real records.
+      - name: Upload synthetic public display screenshot
+        if: always() && steps.http_evidence_owners.outputs.evidence_display_public_synthetic_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: display-public-synthetic-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_display_public_synthetic_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exactly two synthetic built Today screenshots and target/occlusion bounds.
+      # No traces, HAR, cookies, browser state, real records or broad uploads.
+      - name: Upload Today readiness read lifetime evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_today_readiness_read_lifetime_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: today-readiness-read-lifetime-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_today_readiness_read_lifetime_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload raw service category display screenshots
+        if: always() && steps.http_evidence_owners.outputs.evidence_service_raw_category_display_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: service-raw-category-display-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_service_raw_category_display_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic read-only Account comparison: no cookies, storage values,
+      # traces, HAR, broad directories or historical financial writes.
+      - name: Upload legacy reconciliation preview evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_legacy_reconciliation_preview_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-reconciliation-preview-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_legacy_reconciliation_preview_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exactly two synthetic Cases navigation screenshots and target/occlusion bounds.
+      # No traces, HAR, cookies, browser state, real records or broad uploads.
+      - name: Upload Cases orthodontic section navigation evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_cases_navigation_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-cases-navigation-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_cases_navigation_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic chart-ready/error regions and Retry bounds only.
+      # No traces, HAR, cookies, storage, broad directories or clinical writes.
+      - name: Upload dental chart read and retry evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_dental_chart_read_retry_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dental-chart-read-retry-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_dental_chart_read_retry_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Exact synthetic prescription cards and text bounds only. No traces, HAR,
+      # cookies, browser state, real records, or broad artifact directories.
+      - name: Upload orthodontic prescription truth evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_ortho_prescription_truth_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortho-prescription-truth-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_ortho_prescription_truth_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only synthetic default-service/duration controls and their geometry.
+      - name: Upload orthodontic booking default evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_ortho_booking_default_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortho-booking-default-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_ortho_booking_default_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # Only synthetic recall refusal/retry panels and their native bounds.
+      - name: Upload recall mutation refusal evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_recall_mutation_refusal_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: recall-mutation-refusal-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_recall_mutation_refusal_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+
+      # Only synthetic patient lab refusal/retry viewports and measured bounds.
+      # No cookies, storage, HAR, traces, real patients or broad directories.
+      - name: Upload patient lab status refusal evidence
+        if: always() && steps.http_evidence_owners.outputs.evidence_patient_lab_status_refusal_ui == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patient-lab-status-refusal-ui-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_patient_lab_status_refusal_ui_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Studio financial print comparison
+        if: always() && steps.http_evidence_owners.outputs.evidence_studio_financial_print == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-financial-print-comparison-${{ matrix.shard }}
+          path: ${{ steps.http_evidence_owners.outputs.evidence_studio_financial_print_paths }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  # Actual shared contract components, synthetic fixtures only. No app session,
+  # database, customer PDF or external network is used by the renderer.
+  contract_print_visual:
+    permissions:
+      contents: read
+    name: Synthetic contract print and watermark
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+          persist-credentials: false
+      - name: Verify exact checkout ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+        env:
+          EXPECTED_CHECKOUT_SHA: ${{ env.ENROLLMENT_CI_SOURCE_SHA }}
+        run: |
+          test -n "$EXPECTED_CHECKOUT_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_CHECKOUT_SHA"
+          test -z "$(git status --porcelain)"
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install hosted Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Install PDF inspection tools
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends poppler-utils
+      - name: Render and verify synthetic short and multipage contracts
+        run: npm run test:contract-print -- --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ runner.temp }}/print-counts.json
+
+      - name: Publish print test counts
+        if: always()
+        run: |
+          report="${{ runner.temp }}/print-counts.json"
+          if test -f "$report"; then node scripts/ci-test-counts.mjs "$report" print; fi
+      # Only this deterministic synthetic renderer's PDF/PNG/geometry outputs.
+      # Never upload browser state, traces, cookies, private references or DBs.
+      - name: Upload synthetic contract print evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-installment-contract-print
+          path: |
+            .settings-ui-artifacts/official-contract-print/*.pdf
+            .settings-ui-artifacts/official-contract-print/*.png
+            .settings-ui-artifacts/official-contract-print/*.json
+            .settings-ui-artifacts/unified-print/*.pdf
+            .settings-ui-artifacts/unified-print/*.png
+            .settings-ui-artifacts/unified-print/*.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  # A failed, skipped or cancelled required job never produces a green gate.
+  required_completion:
+    name: Required CI gates (fail closed)
+    if: always()
+    needs: [quality, postgres_integration, security_http, contract_print_visual]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify all required jobs finished successfully
+        env:
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          POSTGRES_RESULT: ${{ needs.postgres_integration.result }}
+          HTTP_RESULT: ${{ needs.security_http.result }}
+          PRINT_RESULT: ${{ needs.contract_print_visual.result }}
+        run: |
+          {
+            echo "## نتائج مرشح البروفة المعزولة"
+            echo
+            echo "SHA: \`$GITHUB_SHA\`"
+            echo
+            echo "[التشغيل ووظائفه]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo
+            echo "| الجودة والبناء | PostgreSQL | HTTP والمتصفح | الطباعة |"
+            echo "|---|---|---|---|"
+            echo "| $QUALITY_RESULT | $POSTGRES_RESULT | $HTTP_RESULT | $PRINT_RESULT |"
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          if [ "$QUALITY_RESULT" != "success" ] || [ "$POSTGRES_RESULT" != "success" ] || [ "$HTTP_RESULT" != "success" ] || [ "$PRINT_RESULT" != "success" ]; then
+            echo "::error::Required CI incomplete: quality=$QUALITY_RESULT, postgres_integration=$POSTGRES_RESULT, security_http=$HTTP_RESULT, contract_print_visual=$PRINT_RESULT"
+            exit 1
+          fi

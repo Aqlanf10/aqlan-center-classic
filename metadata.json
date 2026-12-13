@@ -1,0 +1,6 @@
+{
+  "name": "OrthoCore — Orthodontic Clinical Workspace",
+  "description": "Integrated orthodontic case management, clinical examination, cephalometric & cast analysis, photo editing, treatment planning, and case presentation system.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

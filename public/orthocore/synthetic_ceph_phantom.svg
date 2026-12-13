@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#0f172a" />
+  <g stroke="#334155" stroke-width="1" opacity="0.4">
+    <line x1="0" y1="200" x2="800" y2="200" />
+    <line x1="0" y1="400" x2="800" y2="400" />
+    <line x1="0" y1="600" x2="800" y2="600" />
+    <line x1="200" y1="0" x2="200" y2="800" />
+    <line x1="400" y1="0" x2="400" y2="800" />
+    <line x1="600" y1="0" x2="600" y2="800" />
+  </g>
+  <!-- Calibration Ruler 40mm -->
+  <g stroke="#38bdf8" stroke-width="2">
+    <line x1="590" y1="60" x2="590" y2="220" />
+    <line x1="582" y1="60" x2="598" y2="60" />
+    <line x1="585" y1="100" x2="595" y2="100" />
+    <line x1="582" y1="140" x2="598" y2="140" />
+    <line x1="585" y1="180" x2="595" y2="180" />
+    <line x1="582" y1="220" x2="598" y2="220" />
+  </g>
+  <text x="606" y="145" fill="#38bdf8" font-family="monospace" font-size="13">40 mm CAL</text>
+  <!-- Synthetic Cranial & Facial Tracing Silhouette -->
+  <path d="M210,270 C190,150 320,90 460,120 C530,135 555,210 562,255 L585,360 L565,390 L578,450 L548,478 L565,510 L542,545 L550,605 L510,645 L335,555 L285,395 Z"
+        fill="none" stroke="#94a3b8" stroke-width="2.5" opacity="0.85" />
+  <!-- Synthetic S-N, FH, Mandibular Planes -->
+  <line x1="336" y1="288" x2="544" y2="264" stroke="#22d3ee" stroke-width="1.8" stroke-dasharray="6,4" />
+  <line x1="256" y1="336" x2="520" y2="332" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="6,4" />
+  <line x1="340" y1="548" x2="516" y2="636" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="6,4" />
+  <!-- Key Landmarks -->
+  <g fill="#f43f5e">
+    <circle cx="336" cy="288" r="4.5" />
+    <circle cx="544" cy="264" r="4.5" />
+    <circle cx="548" cy="444" r="4.5" />
+    <circle cx="524" cy="556" r="4.5" />
+    <circle cx="532" cy="604" r="4.5" />
+    <circle cx="340" cy="548" r="4.5" />
+  </g>
+  <g fill="#e2e8f0" font-family="monospace" font-size="12">
+    <text x="320" y="280">S</text>
+    <text x="552" y="260">N</text>
+    <text x="558" y="448">A</text>
+    <text x="534" y="560">B</text>
+    <text x="542" y="608">Pog</text>
+    <text x="315" y="562">Go</text>
+  </g>
+  <rect x="24" y="728" width="752" height="48" rx="8" fill="#1e293b" stroke="#475569" />
+  <text x="400" y="757" text-anchor="middle" fill="#cbd5e1" font-family="sans-serif" font-size="14" font-weight="bold">
+    SYNTHETIC LATERAL CEPHALOMETRIC PHANTOM — DEMO DIAGRAM (NO PATIENT DATA)
+  </text>
+</svg>

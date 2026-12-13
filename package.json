@@ -1,0 +1,129 @@
+{
+  "name": "aqlan-center",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22 <23",
+    "npm": ">=10.9 <12"
+  },
+  "scripts": {
+    "agent:dental": "tsx scripts/dental-ai-agent.ts",
+    "backfill:image-size": "tsx scripts/backfill-image-size.mts",
+    "backup": "node scripts/backup.mjs",
+    "backup:full": "node --import tsx scripts/backup-full.mts",
+    "build": "node scripts/build-next.mjs",
+    "ci:audit": "node --import tsx scripts/ci-audit.mjs",
+    "ci:scan:body": "node scripts/scan-raw-body-parsers.mjs",
+    "scan:money": "node --import tsx scripts/scan-money-aggregation.mjs",
+    "db:baseline:manifest": "tsx scripts/generate-baseline-manifest.ts",
+    "db:baseline:manifest:verify": "tsx scripts/verify-baseline-manifest.ts",
+    "db:migrate": "tsx scripts/db-migrate.ts",
+    "db:provision:mini": "tsx scripts/provision-mini-database.ts",
+    "db:status": "tsx scripts/db-status.ts",
+    "db:verify": "tsx scripts/db-status.ts",
+    "dev": "NODE_OPTIONS='--max-old-space-size=1536' NODE_ENV=development USE_LOCAL_DB=true DATABASE_ENVIRONMENT=development CLINIC_TIME_ZONE=Asia/Aden DOCUMENTS_DIR=./.data/documents TRUST_PROXY=true next dev -p 3000 -H 0.0.0.0",
+    "journey:documents": "node scripts/journeys/documents.mjs",
+    "journey:identity": "node scripts/journeys/identity.mjs",
+    "journey:ortho": "node scripts/journeys/ortho.mjs",
+    "journey:plan": "node scripts/journeys/plan.mjs",
+    "journey:visit": "node scripts/journeys/visit.mjs",
+    "journey:insurance": "node scripts/journeys/insurance-e2e.mjs",
+    "lint": "NODE_OPTIONS='--max-old-space-size=768' eslint --cache --cache-location .next/cache/eslint .",
+    "mcp:server": "tsx scripts/mcp-server.ts",
+    "reset:password": "node scripts/reset-password.mjs",
+    "restore": "node scripts/restore.mjs",
+    "restore:full": "tsx scripts/restore-full.ts",
+    "backup:drill": "tsx scripts/offsite-restore-drill.ts",
+    "schema:contract": "tsx scripts/generate-current-schema-contract.ts",
+    "schema:contract:verify": "tsx scripts/verify-schema-contract-drift.ts",
+    "schema:ownership:verify": "tsx scripts/verify-schema-ownership.ts",
+    "schema:ownership:manifest": "tsx scripts/generate-schema-ownership-manifest.ts",
+    "setup:gemini": "tsx scripts/setup-gemini-provider.ts",
+    "start": "node .next/standalone/server.js",
+    "test": "vitest run",
+    "test:postgres": "vitest run --config vitest.config.postgres.mts",
+    "test:security-http": "vitest run --config vitest.config.security.mts",
+    "test:contract-print": "vitest run --config vitest.config.print-visual.mts",
+    "typecheck": "node --max-old-space-size=5120 ./node_modules/typescript/bin/tsc --noEmit",
+    "verify:announcements": "tsx scripts/verify-announcements.mjs",
+    "verify:appointments": "tsx scripts/verify-appointments.mjs",
+    "verify:audit": "tsx scripts/verify-audit.mjs",
+    "verify:backup": "tsx scripts/verify-backup.mjs",
+    "verify:ceph": "tsx scripts/verify-ceph.mjs",
+    "verify:ci": "node scripts/verify-ci.mjs",
+    "verify:environment": "node --import tsx scripts/verify-environment.mjs",
+    "verify:full": "node --import tsx scripts/verify-full.mjs",
+    "verify:clinical": "tsx scripts/verify-clinical.mjs",
+    "verify:concurrency": "tsx scripts/verify-concurrency.mjs",
+    "verify:deletions": "tsx scripts/verify-deletions.mjs",
+    "verify:documents": "tsx scripts/verify-documents.mjs",
+    "verify:executive": "tsx scripts/verify-executive.mjs",
+    "verify:identity": "tsx scripts/verify-identity.mjs",
+    "verify:inventory": "tsx scripts/verify-inventory.mjs",
+    "verify:messages": "tsx scripts/verify-messages.mjs",
+    "verify:ortho": "tsx scripts/verify-ortho.mjs",
+    "verify:plans": "tsx scripts/verify-plans.mjs",
+    "verify:portal": "tsx scripts/verify-portal.mjs",
+    "verify:reports": "tsx scripts/verify-reports.mjs",
+    "verify:schema": "tsx scripts/verify-schema.mjs",
+    "verify:settings": "tsx scripts/verify-settings.mjs",
+    "verify:workflow": "tsx scripts/verify-workflow.mjs",
+    "journey:capacity": "node scripts/journeys/capacity.mjs",
+    "db:preflight": "node --import tsx scripts/db-preflight.ts",
+    "build:preflight": "node --import tsx scripts/build-preflight.ts && node .preflight/runner/run.mjs --help"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.5.8",
+    "@google/genai": "^3.6.1",
+    "@types/three": "^0.187.0",
+    "lucide-react": "^1.37.0",
+    "next": "^16.4.6",
+    "pg": "^8.13.1",
+    "pptxgenjs": "4.0.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@next/eslint-plugin-next": "^16.4.2",
+    "@types/node": "^22.9.0",
+    "@types/pg": "^8.11.10",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.5",
+    "autoprefixer": "^10.4.20",
+    "braces": "file:vendor/braces-3.0.3-local.tgz",
+    "esbuild": "0.28.2",
+    "eslint": "10.14.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "playwright": "^1.63.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "3.4.19",
+    "tsx": "^4.23.12",
+    "typescript": "^5.6.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "tailwindcss@3.4.19": {
+      "postcss-selector-parser": "7.1.6"
+    },
+    "postcss-nested@6.2.0": {
+      "postcss-selector-parser": "7.1.6"
+    },
+    "@typescript-eslint/typescript-estree@8.74.0": {
+      "minimatch": "11.0.10"
+    },
+    "pptxgenjs@4.0.1": {
+      "image-size": "2.2.0"
+    },
+    "eslint@10.14.0": {
+      "minimatch": "11.0.10"
+    },
+    "@eslint/config-array@0.23.5": {
+      "minimatch": "11.0.10"
+    }
+  }
+}

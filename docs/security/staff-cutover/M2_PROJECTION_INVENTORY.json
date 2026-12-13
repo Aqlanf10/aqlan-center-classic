@@ -1,0 +1,285 @@
+{
+ "/api/accounting/trial-balance-check": [
+  "role !== \"reception\""
+ ],
+ "/api/appointments/availability": [
+  "role !== \"admin\"",
+  "role !== \"doctor\"",
+  "role !== \"reception\"",
+  "role === \"doctor\""
+ ],
+ "/api/appointments/mine": [
+  "role !== \"admin\"",
+  "role !== \"doctor\""
+ ],
+ "/api/backup": [
+  "isAdmin("
+ ],
+ "/api/backup/documents": [
+  "isAdmin("
+ ],
+ "/api/backup/full": [
+  "isAdmin("
+ ],
+ "/api/booking-requests": [
+  "role !== \"admin\"",
+  "role !== \"reception\""
+ ],
+ "/api/ceph/compare": [
+  "isAdmin(",
+  "role !== \"doctor\""
+ ],
+ "/api/ceph/superimpose": [
+  "isAdmin(",
+  "role !== \"doctor\""
+ ],
+ "/api/documents/[id]": [
+  "isAdmin(",
+  "role === \"reception\""
+ ],
+ "/api/executive": [
+  "isAdmin(",
+  "role === \"doctor\""
+ ],
+ "/api/finance/commission-overrides": [
+  "isAdmin("
+ ],
+ "/api/finance/debts": [
+  "canViewMoney("
+ ],
+ "/api/finance/expense-categories": [
+  "financeAccess",
+  "role === \"doctor\""
+ ],
+ "/api/finance/lab-reconciliation": [
+  "financeAccess",
+  "isAdmin(",
+  "role === \"accountant\""
+ ],
+ "/api/finance/report": [
+  "financeAccess",
+  "role === \"doctor\""
+ ],
+ "/api/hr/schedules": [
+  "role !== \"admin\"",
+  "role !== \"reception\""
+ ],
+ "/api/hr/schedules/[id]": [
+  "role !== \"admin\"",
+  "role !== \"reception\""
+ ],
+ "/api/insurance/approvals": [
+  "role === \"accountant\"",
+  "role === \"admin\"",
+  "role === \"cashier\"",
+  "role === \"reception\""
+ ],
+ "/api/insurance/companies": [
+  "role === \"cashier\"",
+  "role === \"reception\""
+ ],
+ "/api/insurance/payments": [
+  "role !== \"accountant\"",
+  "role !== \"admin\""
+ ],
+ "/api/inventory/[id]": [
+  "isAdmin("
+ ],
+ "/api/inventory/patient-cost": [
+  "role === \"doctor\""
+ ],
+ "/api/invoices": [
+  "role === \"reception\""
+ ],
+ "/api/invoices/archive": [
+  "canViewMoney("
+ ],
+ "/api/lab": [
+  "role === \"doctor\""
+ ],
+ "/api/laboratories/[id]/agreement": [
+  "role === \"admin\""
+ ],
+ "/api/ortho": [
+  "role === \"assistant\"",
+  "role === \"reception\""
+ ],
+ "/api/ortho/[id]": [
+  "role === \"reception\""
+ ],
+ "/api/ortho/[id]/workspace": [
+  "canViewMoney("
+ ],
+ "/api/ortho/billing-decisions": [
+  "role === \"doctor\""
+ ],
+ "/api/ortho/followups": [
+  "permissions?.canViewAllPatients",
+  "role !== \"reception\"",
+  "role === \"doctor\"",
+  "role === \"reception\""
+ ],
+ "/api/parties": [
+  "isAdmin(",
+  "role === \"reception\""
+ ],
+ "/api/party-openings": [
+  "role === \"admin\""
+ ],
+ "/api/patients": [
+  "isRestrictedRole(",
+  "role === \"doctor\"",
+  "role === \"reception\""
+ ],
+ "/api/patients/[id]": [
+  "role === \"assistant\""
+ ],
+ "/api/patients/[id]/arrival-panel": [
+  "canHandleMoney(",
+  "financeAccess",
+  "role !== \"reception\"",
+  "role === \"cashier\"",
+  "role === \"doctor\""
+ ],
+ "/api/patients/[id]/documents": [
+  "isAdmin(",
+  "role === \"reception\""
+ ],
+ "/api/patients/[id]/historical-documents": [
+  "role===\"doctor\""
+ ],
+ "/api/patients/[id]/ledger": [
+  "role === \"admin\"",
+  "role === \"reception\""
+ ],
+ "/api/patients/[id]/legacy-onboarding": [
+  "permissions?.canViewPlans",
+  "role === \"admin\"",
+  "role === \"doctor\"",
+  "role === \"reception\""
+ ],
+ "/api/patients/[id]/legacy-treatments": [
+  "role !== \"admin\"",
+  "role !== \"reception\"",
+  "role === \"admin\"",
+  "role === \"doctor\""
+ ],
+ "/api/patients/[id]/legacy-treatments/[agreementId]/void": [
+  "isAdmin("
+ ],
+ "/api/patients/[id]/number": [
+  "isAdmin("
+ ],
+ "/api/patients/[id]/plans": [
+  "canHandleMoney(",
+  "role === \"doctor\"",
+  "role === \"reception\""
+ ],
+ "/api/patients/[id]/statement": [
+  "canViewMoney(",
+  "financeAccess",
+  "role === \"accountant\"",
+  "role === \"cashier\""
+ ],
+ "/api/patients/[id]/timeline": [
+  "canHandleMoney("
+ ],
+ "/api/patients/[id]/treatment-financial-context": [
+  "canViewMoney(",
+  "financeAccess",
+  "role === \"accountant\"",
+  "role === \"cashier\""
+ ],
+ "/api/patients/[id]/workflow": [
+  "canHandleMoney(",
+  "role === \"assistant\"",
+  "role === \"doctor\"",
+  "role === \"reception\""
+ ],
+ "/api/payables": [
+  "canViewMoney("
+ ],
+ "/api/payments": [
+  "role !== \"cashier\"",
+  "role === \"reception\""
+ ],
+ "/api/plan-templates": [
+  "canViewMoney(",
+  "isAdmin(",
+  "permissions?.canViewServicePrices",
+  "role === \"doctor\""
+ ],
+ "/api/plans": [
+  "isRestrictedRole(",
+  "role === \"doctor\""
+ ],
+ "/api/plans/proposals": [
+  "canViewMoney("
+ ],
+ "/api/referrals/mine": [
+  "role !== \"admin\"",
+  "role !== \"doctor\""
+ ],
+ "/api/report": [
+  "role === \"doctor\""
+ ],
+ "/api/reports": [
+  "role === \"accountant\"",
+  "role === \"reception\""
+ ],
+ "/api/reports/daily-clinic": [
+  "role !== \"admin\""
+ ],
+ "/api/reports/saved": [
+  "financeAccess",
+  "role === \"admin\""
+ ],
+ "/api/services": [
+  "canHandleMoney(",
+  "canViewMoney(",
+  "permissions?.canViewServicePrices",
+  "role === \"doctor\""
+ ],
+ "/api/settings/backup": [
+  "isAdmin("
+ ],
+ "/api/settings/display/announcements": [
+  "isAdmin("
+ ],
+ "/api/settings/ortho-privacy": [
+  "role === \"admin\""
+ ],
+ "/api/settings/owner-setup": [
+  "role !== \"admin\""
+ ],
+ "/api/settings/readiness": [
+  "isAdmin("
+ ],
+ "/api/shifts": [
+  "permissions?.canViewCashDrawer",
+  "role === \"doctor\"",
+  "role === \"reception\""
+ ],
+ "/api/users": [
+  "isAdmin("
+ ],
+ "/api/visits/[id]/clinical": [
+  "role === \"assistant\""
+ ],
+ "/api/visits/[id]/financial-context": [
+  "canViewMoney(",
+  "role === \"assistant\""
+ ],
+ "/api/visits/[id]/walkout": [
+  "role === \"reception\""
+ ],
+ "/api/visits/readiness": [
+  "isAdmin(",
+  "permissions?.canViewAllPatients",
+  "permissions?.canViewPatientPayments",
+  "role !== \"doctor\"",
+  "role === \"assistant\"",
+  "role === \"doctor\"",
+  "role === \"reception\""
+ ]
+}

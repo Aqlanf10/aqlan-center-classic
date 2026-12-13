@@ -1,0 +1,254 @@
+{
+  "provenance": {
+    "observed": "2026-12-10",
+    "runUrl": "https://github.com/Aqlanf10/aqlan-center/actions/runs/48625377290",
+    "note": "Allowlisted actual metadata, including checkout/source-verification steps only. PR association head is mutable. No approval authority.",
+    "checkoutJobUrl": "https://github.com/Aqlanf10/aqlan-center/actions/runs/48625377290/job/149505316754",
+    "observedCheckoutRef": "refs/remotes/pull/57/merge",
+    "observedCheckoutCommit": "88c84a2a55912694092bf592176e5709851802f9"
+  },
+  "run": {
+    "id": 48625377290,
+    "run_attempt": 2,
+    "check_suite_id": 131452845895,
+    "path": ".github/workflows/ci.yml",
+    "event": "pull_request",
+    "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+    "head_branch": "fix/experimental-system-maintenance-20261210",
+    "status": "completed",
+    "conclusion": "success",
+    "repository": {
+      "full_name": "Aqlanf10/aqlan-center"
+    },
+    "head_repository": {
+      "full_name": "Aqlanf10/aqlan-center"
+    },
+    "pull_requests": [
+      {
+        "number": 57,
+        "head": {
+          "sha": "3c7b0ee78bc8074caa5635e6f3d5059556ec1956"
+        }
+      }
+    ]
+  },
+  "total_count": 7,
+  "check_runs": [
+    {
+      "id": 149506475016,
+      "name": "Required CI gates (fail closed)",
+      "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/Aqlanf10/aqlan-center/actions/runs/48625377290/job/149506475016",
+      "app": {
+        "slug": "github-actions"
+      },
+      "check_suite": {
+        "id": 131452845895
+      }
+    },
+    {
+      "id": 149505415159,
+      "name": "Built-app HTTP security and hosted browser (1/2)",
+      "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/Aqlanf10/aqlan-center/actions/runs/48625377290/job/149505415159",
+      "app": {
+        "slug": "github-actions"
+      },
+      "check_suite": {
+        "id": 131452845895
+      }
+    },
+    {
+      "id": 149505408155,
+      "name": "Built-app HTTP security and hosted browser (2/2)",
+      "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/Aqlanf10/aqlan-center/actions/runs/48625377290/job/149505408155",
+      "app": {
+        "slug": "github-actions"
+      },
+      "check_suite": {
+        "id": 131452845895
+      }
+    },
+    {
+      "id": 149505381429,
+      "name": "PostgreSQL 18 integration (2/2)",
+      "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/Aqlanf10/aqlan-center/actions/runs/48625377290/job/149505381429",
+      "app": {
+        "slug": "github-actions"
+      },
+      "check_suite": {
+        "id": 131452845895
+      }
+    },
+    {
+      "id": 149505316754,
+      "name": "Typecheck, Lint, Unit, Audit, Build",
+      "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/Aqlanf10/aqlan-center/actions/runs/48625377290/job/149505316754",
+      "app": {
+        "slug": "github-actions"
+      },
+      "check_suite": {
+        "id": 131452845895
+      }
+    },
+    {
+      "id": 149505315383,
+      "name": "PostgreSQL 18 integration (1/2)",
+      "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/Aqlanf10/aqlan-center/actions/runs/48625377290/job/149505315383",
+      "app": {
+        "slug": "github-actions"
+      },
+      "check_suite": {
+        "id": 131452845895
+      }
+    },
+    {
+      "id": 149505311793,
+      "name": "Synthetic contract print and watermark",
+      "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+      "status": "completed",
+      "conclusion": "success",
+      "details_url": "https://github.com/Aqlanf10/aqlan-center/actions/runs/48625377290/job/149505311793",
+      "app": {
+        "slug": "github-actions"
+      },
+      "check_suite": {
+        "id": 131452845895
+      }
+    }
+  ],
+  "jobs": {
+    "total_count": 7,
+    "jobs": [
+      {
+        "id": 149505311793,
+        "name": "Synthetic contract print and watermark",
+        "run_id": 48625377290,
+        "run_attempt": 2,
+        "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+        "status": "completed",
+        "conclusion": "success",
+        "check_run_url": "https://api.github.com/repos/Aqlanf10/aqlan-center/check-runs/149505311793",
+        "steps": [
+          {
+            "name": "Check out repository",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 149505315383,
+        "name": "PostgreSQL 18 integration (1/2)",
+        "run_id": 48625377290,
+        "run_attempt": 2,
+        "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+        "status": "completed",
+        "conclusion": "success",
+        "check_run_url": "https://api.github.com/repos/Aqlanf10/aqlan-center/check-runs/149505315383",
+        "steps": [
+          {
+            "name": "Check out repository",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 149505316754,
+        "name": "Typecheck, Lint, Unit, Audit, Build",
+        "run_id": 48625377290,
+        "run_attempt": 2,
+        "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+        "status": "completed",
+        "conclusion": "success",
+        "check_run_url": "https://api.github.com/repos/Aqlanf10/aqlan-center/check-runs/149505316754",
+        "steps": [
+          {
+            "name": "Check out repository",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 149505381429,
+        "name": "PostgreSQL 18 integration (2/2)",
+        "run_id": 48625377290,
+        "run_attempt": 2,
+        "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+        "status": "completed",
+        "conclusion": "success",
+        "check_run_url": "https://api.github.com/repos/Aqlanf10/aqlan-center/check-runs/149505381429",
+        "steps": [
+          {
+            "name": "Check out repository",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 149505408155,
+        "name": "Built-app HTTP security and hosted browser (2/2)",
+        "run_id": 48625377290,
+        "run_attempt": 2,
+        "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+        "status": "completed",
+        "conclusion": "success",
+        "check_run_url": "https://api.github.com/repos/Aqlanf10/aqlan-center/check-runs/149505408155",
+        "steps": [
+          {
+            "name": "Check out repository",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 149505415159,
+        "name": "Built-app HTTP security and hosted browser (1/2)",
+        "run_id": 48625377290,
+        "run_attempt": 2,
+        "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+        "status": "completed",
+        "conclusion": "success",
+        "check_run_url": "https://api.github.com/repos/Aqlanf10/aqlan-center/check-runs/149505415159",
+        "steps": [
+          {
+            "name": "Check out repository",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 149506475016,
+        "name": "Required CI gates (fail closed)",
+        "run_id": 48625377290,
+        "run_attempt": 2,
+        "head_sha": "7994e6ef55be76cf0c7885887809530e941be6b9",
+        "status": "completed",
+        "conclusion": "success",
+        "check_run_url": "https://api.github.com/repos/Aqlanf10/aqlan-center/check-runs/149506475016",
+        "steps": []
+      }
+    ]
+  }
+}

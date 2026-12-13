@@ -1,0 +1,403 @@
+/*
+ * أنماط الطباعة.
+ *
+ * الورق أبيض والحبر غالٍ: لا خلفيات ملوّنة ولا ظلال. والخط أكبر مما يبدو لازمًا على
+ * الشاشة، لأن السند يُقرأ بيد مريض في ضوء الصالة لا على شاشة مضاءة.
+ */
+
+.print-root {
+  background: #fff;
+  color: #000;
+  font-family: "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
+}
+
+.sheet {
+  margin: 0 auto;
+  background: #fff;
+  padding: 8mm;
+}
+
+/* ربع ورقة A4 = A6. قرار المالك: «اريد السند يكون ربع ورقه اي فور». */
+.sheet-a6 { width: 105mm; min-height: 148mm; }
+.sheet-a5 { width: 148mm; min-height: 210mm; }
+.sheet-a4 { width: 210mm; min-height: 297mm; }
+
+.clinic-name { font-size: 13pt; font-weight: 800; line-height: 1.4; }
+.clinic-sub  { font-size: 8pt;  color: #333; line-height: 1.5; }
+
+.doc-title { font-size: 12pt; font-weight: 800; }
+.doc-meta  { font-size: 8pt; color: #333; }
+
+.rule { border-top: 1px solid #000; margin: 3mm 0; }
+.rule-light { border-top: 1px dashed #666; margin: 2.5mm 0; }
+
+/* A6 patient cards have four separators: use compact whitespace rather than
+   shrinking text or orphaning the contact footer on a second sheet. */
+.patient-card-sheet > .rule-light { margin: 1mm 0; }
+
+.line { display: flex; justify-content: space-between; gap: 4mm; font-size: 9pt; margin: 1mm 0; }
+.line-strong { font-size: 11pt; font-weight: 800; }
+
+table.items { width: 100%; border-collapse: collapse; font-size: 9pt; }
+table.items th, table.items td { border-bottom: 1px solid #ccc; padding: 1.5mm 1mm; text-align: right; }
+table.items th { font-weight: 700; border-bottom: 1px solid #000; }
+table.items td.num, table.items th.num { text-align: left; white-space: nowrap; }
+
+.amount-box {
+  border: 1.5px solid #000;
+  padding: 2mm 3mm;
+  font-size: 13pt;
+  font-weight: 800;
+  text-align: center;
+  margin: 3mm 0;
+}
+
+.footer-note { font-size: 7.5pt; color: #333; line-height: 1.6; }
+.sign-row { display: flex; justify-content: space-between; margin-top: 8mm; font-size: 8pt; }
+
+.print-actions { text-align: center; padding: 12px; }
+.print-actions button {
+  background: #1a3a5c; color: #fff; border: 0; border-radius: 10px;
+  padding: 10px 24px; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+
+.receipt-print-instruction { display: none; }
+
+@media screen {
+  .receipt-print-sheet { box-sizing: border-box; max-width: 100%; }
+  .print-root { background: #f2f6fb; padding: 16px 0 40px; }
+  .sheet { box-shadow: 0 2px 12px rgba(13, 33, 55, 0.15); }
+}
+
+@media print {
+  html:not([data-registered-receipt]) .receipt-print-sheet,
+  html:not([data-registered-receipt]) .print-root:has(.receipt-print-sheet) .reprint-mark { display: none !important; }
+  html:not([data-registered-receipt]) .receipt-print-instruction { display: block; }
+  .print-actions,
+  .print-root .no-print { display: none !important; }
+  .sheet { box-shadow: none; margin: 0; padding: 0; width: auto; min-height: 0; }
+  /* هوامش المستند فقط. عنوان الصفحة ورابطها وتاريخها من خيار «الرؤوس والتذييلات»
+     في نافذة طباعة المتصفّح؛ هذا الهامش لا يعطّل ذلك الخيار. */
+  @page { margin: 8mm; }
+}
+
+/* شعار الترويسة: صغيرٌ عمدًا — السند ربع ورقة، والشعار الكبير يأكل مساحة البيانات. */
+.print-logo {
+  width: 11mm;
+  height: 11mm;
+  color: #0d2137;
+  margin: 0 auto 1.5mm;
+  display: block;
+}
+
+/* علامة «نسخة معاد طباعتها» — مخفية حتى تُطلب. */
+.reprint-mark { display: none; }
+.reprint-mark-on,
+html[data-reprint="true"] .reprint-mark {
+  display: block;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  text-align: center;
+  font-size: 26pt;
+  font-weight: 700;
+  color: rgba(185, 28, 28, 0.16);
+  transform: rotate(-24deg);
+  pointer-events: none;
+  z-index: 50;
+}
+
+
+/* ── المستند الرسمي لمركز التقارير ───────────────────────────────────────── */
+.sheet-report {
+  width: 210mm;
+  min-height: 297mm;
+  font-size: 8.5pt;
+}
+.sheet-report-landscape {
+  width: 297mm;
+  min-height: 210mm;
+}
+
+.report-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1mm 5mm;
+  margin: 2mm 0 3mm;
+  font-size: 7.5pt;
+  color: #333;
+}
+.report-subtitle {
+  margin: 2mm 0 3mm;
+  font-size: 8pt;
+  color: #333;
+  text-align: center;
+}
+
+.report-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2mm;
+  margin: 3mm 0 4mm;
+}
+.report-kpi {
+  border: 1px solid #aaa;
+  padding: 2mm;
+  min-height: 14mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.5mm;
+  break-inside: avoid;
+}
+.report-kpi span { font-size: 7pt; color: #444; }
+.report-kpi strong { font-size: 10pt; line-height: 1.3; }
+.report-kpi small { font-size: 6.5pt; color: #555; line-height: 1.3; }
+
+.report-section { margin: 4mm 0; }
+.report-section-title {
+  font-size: 9pt;
+  font-weight: 800;
+  margin: 0 0 1.5mm;
+}
+.report-table {
+  font-size: 7.5pt !important;
+}
+.report-table thead { display: table-header-group; }
+.report-table tfoot { display: table-footer-group; }
+.report-table tr { break-inside: avoid; page-break-inside: avoid; }
+.report-table th,
+.report-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.report-table th { white-space: nowrap; }
+
+/* Only official debt-detail tables: long headings and currency
+   footers must not set a larger min-content width than the A4 sheet. */
+table.items[data-report-debt-detail] {
+  table-layout: fixed;
+  width: 100%;
+}
+table.items[data-report-debt-detail] :is(th, td) {
+  padding-inline: .8mm;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+table.items[data-report-debt-detail] th {
+  line-height: 1.2;
+}
+table.items[data-report-debt-detail] td:is([data-report-column="date"], [data-report-column="planStart"], [data-report-column="lastPaymentDate"]) {
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+table.items[data-report-debt-detail] td:is([data-report-column="currency"], [data-report-column="planCurrency"]) {
+  white-space: nowrap;
+}
+table.items[data-report-debt-detail] td [data-report-currency-total] {
+  /* The inherited print adapter emits nowrap inline; a very large amount can
+     still wrap within its currency line rather than overprint the next cell. */
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+  padding-block: .25mm;
+}
+table.items[data-report-debt-detail] td .report-total-label {
+  display: block;
+  text-align: right;
+  margin-bottom: .5mm;
+}
+
+/* Chromium's DejaVuSans fallback shapes Arabic lam-alef correctly on screen but
+ * may export it as reversed Unicode (بلا -> بال) in a PDF. The hosted PDF
+ * witness verified both rendered glyphs and pdftotext copy order with these
+ * OpenType features off. Scope only to visits work-source cells; user column
+ * selection/order, other reports and their typography remain unchanged. */
+.sheet-report[data-report="visits"] .report-table td[data-report-column="workSource"] {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "rlig" 0;
+}
+.report-total-row td {
+  border-top: 1.5px solid #000 !important;
+  font-weight: 800;
+}
+.report-group-row td {
+  font-weight: 800;
+  background: #f1f4f8;
+  border-bottom: 1px solid #000 !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.report-group-row { break-after: avoid; page-break-after: avoid; }
+.report-subtotal-row td {
+  font-weight: 700;
+  border-top: 1px solid #555 !important;
+}
+.report-empty {
+  text-align: center !important;
+  padding: 6mm 2mm !important;
+  color: #555;
+}
+.report-bars-table {
+  width: 55% !important;
+  min-width: 80mm;
+}
+.report-notes {
+  margin-top: 4mm;
+  padding: 2.5mm;
+  border: 1px solid #aaa;
+  font-size: 7pt;
+  line-height: 1.6;
+  break-inside: avoid;
+}
+.report-notes ul {
+  margin: 1mm 4mm 0 0;
+  padding: 0;
+}
+
+@media print {
+  .sheet-report,
+  .sheet-report-landscape {
+    width: auto;
+    min-height: 0;
+  }
+  .report-kpis { grid-template-columns: repeat(4, 1fr); }
+
+  /* Collections keep the same native A4 margins, type and financial content.
+     Reclaim only cell whitespace: 1 mm per row leaves room for the contact
+     footer. Longer reports still paginate at natural row breaks. */
+  .sheet-report[data-report="collections"] .report-table th,
+  .sheet-report[data-report="collections"] .report-table td {
+    padding-top: 1mm;
+    padding-bottom: 1mm;
+  }
+  /* When more space is needed, carry the closing notes with the contact footer
+     instead of creating a page containing only the address and phone number. */
+  .sheet-report[data-report="collections"] .report-notes,
+  .sheet-report[data-report-debt-detail-sheet] .report-notes {
+    break-after: avoid-page;
+    page-break-after: avoid;
+  }
+  .sheet-report[data-report="collections"] .report-contact-footer,
+  .sheet-report[data-report-debt-detail-sheet] .report-contact-footer {
+    break-before: avoid-page;
+    page-break-before: avoid;
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+  }
+}
+
+/* ── (HR-1/HR-2) كشفا الطاقم والمهام — ملفات طباعة مستقلة منظّمة ─────────── */
+.hr-staff-sheet,
+.hr-tasks-sheet {
+  width: 297mm;
+  min-height: 210mm;
+  margin: 0 auto;
+  padding: 10mm 12mm;
+  background: #fff;
+  font-size: 8pt;
+}
+.report-meta { font-size: 8pt; color: #333; margin: 2mm 0 3mm; }
+.hr-staff-table th,
+.hr-tasks-table th { border-bottom: 1.5px solid #000; }
+.hr-staff-table td,
+.hr-tasks-table td { border-bottom: 0.5px solid #ccc; padding: 1.2mm 1.5mm; }
+.hr-staff-table td.empty,
+.hr-tasks-table td.empty { text-align: center; color: #555; padding: 6mm; }
+.hr-salary-summary { margin-top: 4mm; border: 1px solid #999; padding: 2mm 3mm; break-inside: avoid; }
+.hr-salary-summary h3 { font-size: 9pt; font-weight: 800; margin: 0 0 1mm; }
+.hr-salary-summary ul { list-style: none; margin: 0; padding: 0; }
+.hr-salary-summary li { font-size: 8.5pt; padding: 0.5mm 0; }
+.hr-note { margin-top: 2mm; font-size: 7pt; color: #555; }
+@media screen and (max-width: 700px) {
+  .hr-staff-sheet,
+  .hr-tasks-sheet { width: 100%; min-height: 0; padding: 6mm; overflow-x: auto; }
+  .hr-staff-table { min-width: 240mm; }
+  .hr-tasks-table { min-width: 190mm; }
+}
+@media print {
+  @page hr-staff {
+    size: A4 landscape;
+    margin: 8mm 8mm 14mm;
+    @bottom-center { content: counter(page) " / " counter(pages); direction: ltr; font: 8pt Arial, sans-serif; color: #475569; }
+  }
+  @page hr-tasks {
+    size: A4 portrait;
+    margin: 10mm 10mm 14mm;
+    @bottom-center { content: counter(page) " / " counter(pages); direction: ltr; font: 8pt Arial, sans-serif; color: #475569; }
+  }
+  /* HR uses print-sheet rather than .sheet. Its desktop preview dimensions
+     must not survive inside the named page's printable content box. */
+  .hr-staff-sheet,
+  .hr-tasks-sheet { width: auto; min-height: 0; margin: 0; padding: 0; }
+  .hr-staff-sheet { page: hr-staff; }
+  .hr-tasks-sheet { page: hr-tasks; }
+}
+
+/* Official installment agreement: preserve the treatment-plan reference identity. */
+.agreement-financial-summary,
+.agreement-installments tr {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.agreement-installments thead { display: table-header-group; }
+/* One line per installment; preserve readable figures rather than scaling the page. */
+table.agreement-installments { font-size: 8.5pt; }
+table.agreement-installments th,
+table.agreement-installments td { padding: 0.45mm 0.7mm; line-height: 1.15; }
+.agreement-financial-summary {
+  margin: 2mm 0;
+  padding: 1mm 2mm;
+  border: 1px solid #e2e8f0;
+  border-radius: 1mm;
+  background: #f8fafc;
+}
+.agreement-financial-summary .line { margin: 0.3mm 0; line-height: 1.2; }
+.agreement-financial-summary .line-strong { font-size: 11pt; }
+.agreement-signatures,
+.agreement-closing { break-inside: avoid; page-break-inside: avoid; }
+
+/* Screen fallback: fixed physical logo size, independent of installment count.
+ * Printed documents use the body-owned fixed page image in print-document.css,
+ * which suppresses this fallback and protects signatures/clinical content. */
+.agreement-schedule-table { position: relative; isolation: isolate; }
+.agreement-table-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 76mm;
+  height: 65mm;
+  opacity: 0.15;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.agreement-table-watermark img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.agreement-installments th,
+.agreement-installments td { position: relative; z-index: 2; }
+
+/* Patient/source/totals form one three-row box; long identities wrap safely. */
+.agreement-identity-summary { padding: 1mm 2mm; margin: 2mm 0; }
+.agreement-summary-row { direction: ltr; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4mm; font-size: 9pt; line-height: 1.3; padding: 0.7mm 0; }
+.agreement-summary-row + .agreement-summary-row { border-top: 1px solid #e2e8f0; }
+.agreement-summary-row > div { direction: rtl; grid-row: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 2mm; min-width: 0; }
+.agreement-summary-row strong { overflow-wrap: anywhere; }
+.agreement-summary-row .num { white-space: nowrap; font-weight: 700; }
+.agreement-schedule-table[data-density="relaxed"] td { padding-top: 1.1mm; padding-bottom: 1.1mm; }
+.agreement-schedule-table[data-density="balanced"] td { padding-top: 0.7mm; padding-bottom: 0.7mm; }
+.agreement-schedule-table[data-density="dense"] td { padding-top: 0.1mm; padding-bottom: 0.1mm; }
+.agreement-sheet[data-density="dense"] .print-logo { width: 8mm; height: 8mm; margin-bottom: 0.5mm; }
+.agreement-sheet[data-density="dense"] header .rule { margin: 1.5mm 0; }
+
+.agreement-sheet[data-density="dense"] .agreement-signatures { margin-top: 2mm !important; }
+.agreement-sheet[data-density="dense"] [data-testid="agreement-revision-reference"] { margin-top: 1mm !important; }
+
+.agreement-summary-row > div:first-child { grid-column: 2; }
+.agreement-summary-row > div:last-child { grid-column: 1; }

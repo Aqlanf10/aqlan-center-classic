@@ -1,0 +1,90 @@
+/* Inventory scope. Shared app chrome and patient styling retain their owners. */
+.root {
+  --inventory-primary: #057bdc;
+  --inventory-bright: #079bf5;
+  --inventory-dark: #0a4788;
+  --inventory-text: #143f68;
+  --inventory-orange: #ff8b2b;
+  --inventory-canvas: #f3f9ff;
+  --inventory-border: #dcebf7;
+  --inventory-muted: #526e8b;
+  background: var(--inventory-canvas);
+  color: var(--inventory-text);
+  padding: 18px 22px 48px;
+  min-width: 0;
+  border-radius: 12px;
+  font-family: var(--font-arabic), sans-serif;
+}
+.toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.title { font-size:22px; line-height:1.5; font-weight:700; color:var(--inventory-dark); margin:0; }
+.caption { color:var(--inventory-muted); font-size:12px; line-height:1.7; }
+.actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:8px 14px; border:1px solid var(--inventory-border); border-radius:8px; background:#fff; color:var(--inventory-dark); font-size:13px; font-weight:600; white-space:nowrap; flex-shrink:0; cursor:pointer; transition:background-color .15s; }
+.button:hover { background:#e9f5ff; }
+.button:active { background:#dcefff; }
+.button:disabled { cursor:default; opacity:.55; }
+.primary { background:var(--inventory-dark); color:#fff; border-color:var(--inventory-dark); border-bottom:3px solid var(--inventory-orange); }
+.primary:hover { background:#103b68; }
+.root button:focus-visible, .root a:focus-visible, .root input:focus-visible, .root summary:focus-visible { outline:3px solid var(--inventory-dark); outline-offset:3px; }
+.metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; font-variant-numeric:tabular-nums; }
+.metric { padding:18px; border:1px solid var(--inventory-border); border-radius:10px; background:#fff; }
+.metric dt { color:var(--inventory-muted); font-size:12px; margin-bottom:6px; }
+.metric dd { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--inventory-dark); overflow-wrap:anywhere; }
+.metric.warn { border-top:3px solid var(--inventory-orange); }
+.metric.warn dd { color:#92450e; font-size:20px; }
+.panel { background:#fff; border:1px solid var(--inventory-border); border-radius:10px; overflow:hidden; }
+.panelHeading { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--inventory-border); background:#f8fcff; font-weight:700; color:var(--inventory-dark); }
+.items { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:18px; }
+.item { border:1px solid var(--inventory-border); border-radius:9px; padding:16px; background:#fff; break-inside:avoid; }
+.item h2 { font-size:14px; line-height:1.7; color:var(--inventory-dark); overflow-wrap:anywhere; }
+.badge { display:inline-flex; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600; background:#e6f6ec; color:#176338; }
+.badge[data-state="missing"], .badge[data-state="estimated"] { color:#92450e; background:#fff0df; }
+.note { padding:13px 18px; font-size:12px; line-height:1.8; color:var(--inventory-muted); }
+.search { width:min(100%,360px); min-height:42px; border:1px solid var(--inventory-border); border-radius:7px; background:#fff; padding:8px 12px; color:var(--inventory-text); font-size:13px; }
+.feedback { padding:24px 18px; min-height:160px; border:1px solid var(--inventory-border); border-radius:10px; background:white; line-height:1.9; }
+.printHeader,.printItems { display:none; }
+@media(max-width:640px) { .root { padding:14px 12px 32px; } .title { font-size:19px; } .metrics,.items { grid-template-columns:minmax(0,1fr); } .items { padding:12px; } .metric dd { font-size:21px; } .toolbar { align-items:flex-start; } }
+@media(prefers-reduced-motion:reduce) { .button { transition:none; } }
+@media print { .root { background:#fff; padding:0; border-radius:0; } .toolbar,.actions,.screenControls { display:none; } .printHeader { display:block; margin-bottom:18px; } .screenItems { display:none; } .printItems { display:grid; } .metrics { grid-template-columns:repeat(3,minmax(0,1fr)); } .items { grid-template-columns:repeat(2,minmax(0,1fr)); } .metric,.panel,.item { box-shadow:none; } }
+/* Only inventory reports opt out of the shell's viewport-height print minimum.
+   Otherwise a short, single-page statement emits an empty trailing page. */
+@media print {
+  :global(html):has(.root), :global(body):has(.root), :global(.min-h-full):has(.root) {
+    height:auto !important;
+    min-height:0 !important;
+  }
+}
+
+/* Printed inventory is a record-list variant of the approved contract. Keep
+   existing fields/meaning: these documents have no data table to watermark. */
+.printDocument, .printFooter { display: none; }
+@page aqlan-inventory-document { size: A4 portrait; margin: 8mm; }
+@media print {
+  .root { page: aqlan-inventory-document; }
+  .root .printHeader { margin-bottom: 3mm; }
+  .root .printDocument, .root .printFooter { display: block; }
+  .root .panel { overflow: visible; border-color: #e2e8f0; border-radius: 1mm; }
+  .root .items { display: block; padding: 1mm 0; }
+  .root .screenItems { display: none; }
+  .root .item { margin: 2mm 0; padding: 2mm; border: 1px solid #e2e8f0; border-radius: 1mm; font-size: 9pt; line-height: 1.4; overflow-wrap: anywhere; }
+  .root .item h2 { font-size: 10pt; color: #000; }
+  .root .caption, .root .note { color: #333; font-size: 8pt; line-height: 1.5; }
+  .root .note, .root .panelHeading { padding: 2mm; }
+  .root .panelHeading { color: #000; background: #f8fafc; font-size: 9pt; }
+  /* This card contains a complete definition-list grid, not paired metadata
+     fields. A block owner prevents nested RTL grid min-content collapse. */
+  .root .printMetrics { display: block; direction: rtl; }
+  .root .printMetrics > dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; min-width: 0; grid-column: auto; margin: 0; }
+  .root .printMetrics > dl > .metric { min-width: 0; }
+  .root .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .root .metric { padding: .7mm 0; border: 0; border-radius: 0; background: transparent; }
+  .root .metric dt { font-size: 8pt; margin: 0; color: #333; }
+  .root .metric dd, .root .metric.warn dd { font-size: 10pt; color: #000; }
+  .root .badge { font-size: 8pt; border-radius: 1mm; }
+  .root .item dl { font-size: 9pt; margin-top: 1mm; gap: .7mm 2mm; }
+  /* A location can contain arbitrarily many lots; paginate between lots,
+     not by shrinking or attempting to keep the entire location on one page. */
+  .root .printRecordGroup { break-inside: auto; page-break-inside: auto; }
+  .root .printRecordGroup > h2, .root .printRecordGroup > .caption { break-after: avoid; }
+  .root .printRecordGroup li { break-inside: avoid; page-break-inside: avoid; }
+}

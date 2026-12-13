@@ -1,0 +1,178 @@
+name: Insurance Staging Verification (PG18 + E2E)
+
+on:
+  push:
+    branches: ["staging/**", "feat/insurance**", "feat/orthocore**", "insurance/**", "integration/studio-baseline-full-governance-20261204"]
+  pull_request:
+    branches: ["main", "staging/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: insurance-staging-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  insurance_postgres_verification:
+    name: PostgreSQL 18 Migrations (0098→0099) & Insurance Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+          POSTGRES_DB: aqlan_p1_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_ENVIRONMENT: test
+      CLINIC_TIME_ZONE: Asia/Aden
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Generate isolated job credentials
+        env:
+          CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: node scripts/ci-isolated-environment.mjs
+      - name: Use the isolated application database
+        run: printf 'DATABASE_URL=%s\n' "$TEST_DATABASE_URL" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pin npm to the reviewed lockfile toolchain
+        run: npm install -g npm@11.21.1
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Static financial, security, typecheck & lint gates
+        run: |
+          npm run scan:money
+          npm run ci:scan:body
+          npm run typecheck
+          npm run lint
+
+      - name: Apply full numbered migrations (all numbered files) and verify status
+        run: |
+          npm run db:migrate -- --apply
+          npm run db:status
+
+      - name: Run staff permissions (0100) & insurance unit/PGlite acceptance tests
+        run: npx vitest run __tests__/staff-permissions-panel.test.ts __tests__/staff-capabilities.test.ts __tests__/staff-authority-snapshot.test.ts __tests__/staff-permission-envelope.test.ts __tests__/http-permissions.test.ts __tests__/role-routes.test.ts __tests__/audit-coverage.test.ts __tests__/plans-creation-entry.test.ts __tests__/settings-users-commission-intent-characterization.test.tsx __tests__/insurance-schema.test.ts __tests__/insurance-billing-automation.test.ts
+
+      - name: Run real PostgreSQL 18 insurance integration & 0098→0099 upgrade tests
+        run: npx vitest run --config vitest.config.postgres.mts __tests__/postgres/insurance-billing-automation.postgres.test.ts
+
+  insurance_production_e2e:
+    name: Clean Production Build + Standalone Server + Playwright E2E + HTTP Permission Matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+          POSTGRES_DB: aqlan_p1_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_ENVIRONMENT: test
+      CLINIC_TIME_ZONE: Asia/Aden
+      DURABLE_STORAGE_ROOT: /var/lib/aqlan-staging-volume
+      DOCUMENTS_DIR: /var/lib/aqlan-staging-volume/documents
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Generate isolated job credentials
+        env:
+          CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: node scripts/ci-isolated-environment.mjs
+      - name: Use the isolated application database
+        run: printf 'DATABASE_URL=%s\n' "$TEST_DATABASE_URL" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pin npm to the reviewed lockfile toolchain
+        run: npm install -g npm@11.21.1
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Clean production build & preflight artifact
+        run: |
+          rm -rf .next .preflight
+          npm run build
+          npm run build:preflight
+          node scripts/verify-braces-runtime.mjs
+
+      - name: Prepare isolated durable documents directory & run migrations
+        run: |
+          sudo mkdir -p "$DOCUMENTS_DIR"
+          sudo chown -R "$USER:$USER" "$DURABLE_STORAGE_ROOT"
+          npm run db:migrate -- --apply
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Start standalone production server & execute Insurance E2E + Reception RBAC journey
+        run: |
+          set -euo pipefail
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public .next/standalone/public
+          APP_ORIGIN=http://127.0.0.1:3000 PORT=3000 HOSTNAME=127.0.0.1 NODE_ENV=production node .next/standalone/server.js > /tmp/standalone-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'code=$?; if [ "$code" -ne 0 ]; then echo "=== Standalone server log ==="; tail -n 120 /tmp/standalone-server.log || true; fi; kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:3000/api/health | grep -q '"ready":true'; then
+              echo "Standalone production server is healthy"
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/api/health
+
+          JOURNEY_BASE=http://127.0.0.1:3000 npm run journey:insurance -- /tmp/insurance-e2e-artifacts
+
+      - name: Execute live built-app HTTP permission matrix (all roles & endpoints)
+        run: npx vitest run --config vitest.config.security.mts __tests__/security-http/http-permission-matrix.test.ts
+
+      - name: Upload synthetic insurance E2E screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: insurance-staging-e2e-screenshots
+          path: /tmp/insurance-e2e-artifacts/*.png
+          if-no-files-found: warn
+          retention-days: 7

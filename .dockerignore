@@ -1,0 +1,36 @@
+# ما لا يدخل الصورة.
+#
+# `.env.local` أولها وأخطرها: نسخُه إلى الصورة يعني أن أسرار جهازي تسافر إلى خادم
+# الإنتاج وتبقى في طبقات الصورة إلى الأبد. ومتغيّرات الإنتاج تأتي من المنصة لا من ملف.
+.env
+.env.local
+.env.*.local
+
+.git
+.gitignore
+node_modules
+.next
+*.tsbuildinfo
+__tests__
+README.md
+Dockerfile
+.dockerignore
+
+# بيانات التطوير المحلية، مرفقات الاستديو المؤقتة، وتقارير المراجعة والاختبار
+# (ليست مطلوبة لبناء الصورة أو تشغيل خادم الإنتاج).
+.data
+docs
+coverage
+test-results
+playwright-report
+.settings-ui-artifacts
+public/assets/aistudio
+bun.lock
+*.log
+*.zip
+*.tar.gz
+
+# Generated operator artifact is rebuilt from source inside Docker.
+.preflight
+.preflight-build-*
+.dependency-audit/

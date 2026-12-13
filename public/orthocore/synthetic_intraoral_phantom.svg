@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" width="800" height="520">
+  <rect width="800" height="520" fill="#1e293b" />
+  <ellipse cx="400" cy="240" rx="310" ry="165" fill="#475569" stroke="#64748b" stroke-width="3" />
+  <!-- Synthetic Gingiva -->
+  <path d="M130,220 Q400,115 670,220 L650,255 Q400,185 150,255 Z" fill="#f472b6" opacity="0.45" />
+  <path d="M150,265 Q400,335 650,265 L665,305 Q400,375 135,305 Z" fill="#f472b6" opacity="0.45" />
+  <!-- Synthetic Upper Crowns + Brackets + Archwire -->
+  <g fill="#f8fafc" stroke="#94a3b8" stroke-width="2">
+    <rect x="210" y="198" width="42" height="52" rx="9" />
+    <rect x="256" y="194" width="44" height="56" rx="9" />
+    <rect x="304" y="190" width="44" height="60" rx="10" />
+    <rect x="352" y="188" width="46" height="62" rx="8" />
+    <rect x="402" y="188" width="46" height="62" rx="8" />
+    <rect x="452" y="190" width="44" height="60" rx="10" />
+    <rect x="500" y="194" width="44" height="56" rx="9" />
+    <rect x="548" y="198" width="42" height="52" rx="9" />
+  </g>
+  <g fill="#e2e8f0" stroke="#94a3b8" stroke-width="2">
+    <rect x="225" y="254" width="38" height="46" rx="8" />
+    <rect x="267" y="254" width="40" height="48" rx="8" />
+    <rect x="311" y="254" width="40" height="48" rx="8" />
+    <rect x="355" y="254" width="42" height="48" rx="7" />
+    <rect x="401" y="254" width="42" height="48" rx="7" />
+    <rect x="447" y="254" width="40" height="48" rx="8" />
+    <rect x="491" y="254" width="40" height="48" rx="8" />
+    <rect x="535" y="254" width="38" height="46" rx="8" />
+  </g>
+  <!-- Archwires & Brackets -->
+  <line x1="195" y1="220" x2="605" y2="220" stroke="#38bdf8" stroke-width="3" />
+  <line x1="210" y1="276" x2="590" y2="276" stroke="#38bdf8" stroke-width="3" />
+  <g fill="#0284c7">
+    <rect x="225" y="214" width="12" height="12" rx="2" />
+    <rect x="272" y="214" width="12" height="12" rx="2" />
+    <rect x="320" y="214" width="12" height="12" rx="2" />
+    <rect x="369" y="214" width="12" height="12" rx="2" />
+    <rect x="419" y="214" width="12" height="12" rx="2" />
+    <rect x="468" y="214" width="12" height="12" rx="2" />
+    <rect x="516" y="214" width="12" height="12" rx="2" />
+    <rect x="563" y="214" width="12" height="12" rx="2" />
+  </g>
+  <rect x="30" y="454" width="740" height="42" rx="8" fill="#0f172a" stroke="#475569" />
+  <text x="400" y="480" text-anchor="middle" fill="#cbd5e1" font-family="sans-serif" font-size="14" font-weight="bold">
+    SYNTHETIC INTRAORAL FRONTAL PHANTOM — DEMO DIAGRAM (NO PATIENT DATA)
+  </text>
+</svg>
