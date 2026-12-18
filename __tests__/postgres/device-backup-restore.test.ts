@@ -50,7 +50,7 @@ it("restores a database and byte-identical synthetic attachment, never changing 
       archive = gzipSync(Buffer.concat(blocks));
     } finally { client.release(); }
     expect(archive.length).toBeGreaterThan(DEVICE_RESTORE_CHUNK_BYTES);
-    const config = { root, url: url.toString(), bytes: archive.length, digest: digest(archive) };
+    // A pinned legacy archive does not use a configured signing issuer.\n    const config = { root, url: url.toString(), bytes: archive.length, digest: digest(archive), trustedKeys: new Map() };
     const { id } = await startDeviceRestore(config, 42, archive.length);
     for (let i = 0; i < archive.length; i += DEVICE_RESTORE_CHUNK_BYTES) {
       await sendDeviceRestoreChunk(config, 42, id!, i, archive.subarray(i, i + DEVICE_RESTORE_CHUNK_BYTES));
