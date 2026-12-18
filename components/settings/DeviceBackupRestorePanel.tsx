@@ -1,11 +1,15 @@
 "use client";
 
+import { deviceArchiveChunkEnd, splitDeviceArchive } from "@/lib/restore/device-archive-container";
 import { useEffect, useRef, useState } from "react";
 
 const endpoint = "/api/settings/backup/device-restore";
 type Status = {
   available?: boolean;
   bytes?: number;
+  legacyBytes?: number;
+  maxBytes?: number;
+  acceptsSignedProof?: boolean;
   chunkBytes?: number;
   id?: string;
   phase?: "idle" | "uploading" | "restoring" | "complete" | "failed";
@@ -59,24 +63,28 @@ export function DeviceBackupRestorePanel() {
 
   async function upload() {
     if (!file || !status?.chunkBytes || !confirmed || busy) return;
-    if (file.size !== status.bytes || !/\.tar\.gz$/i.test(file.name)) {
-      setError("اختر ملف النسخة الموحّدة المعتمدة بصيغة tar.gz."); return;
-    }
     const chunkBytes = status.chunkBytes;
     setBusy(true); setError("");
     try {
-      const started = await requestAction("start", { bytes: file.size });
+      const { archive, proof } = await splitDeviceArchive(file);
+      if (!status.maxBytes || archive.size < 1 || archive.size > status.maxBytes) {
+        throw new Error("حجم ملف النسخة يتجاوز الحد المسموح.");
+      }
+      if (!proof && archive.size !== status.legacyBytes) {
+        throw new Error("اختر ملفًا موقّعًا من مصدر النسخة، أو نسخة قديمة معتمدة مسبقًا.");
+      }
+      const started = await requestAction("start", { bytes: archive.size, ...(proof ? { proof } : {}) });
       if (!started.id) throw new Error("لم يبدأ رفع النسخة.");
       let offset = started.received ?? 0;
       setProgress(offset); setStatus({ ...status, ...started });
-      while (offset < file.size) {
-        const end = Math.min(file.size, offset + chunkBytes);
+      while (offset < archive.size) {
+        const end = deviceArchiveChunkEnd(archive, offset, chunkBytes);
         const response = await fetch(endpoint, {
           method: "POST", headers: {
             "Content-Type": "application/octet-stream", "X-Aqlan-Restore-Action": "chunk",
             "X-Aqlan-Restore-Id": started.id, "X-Aqlan-Restore-Offset": String(offset),
           },
-          body: file.slice(offset, end),
+          body: archive.slice(offset, end),
         }).then(getStatus);
         if (response.received !== end) throw new Error("تعذّر التحقق من تقدّم الرفع.");
         offset = end; setProgress(offset);
@@ -117,7 +125,10 @@ export function DeviceBackupRestorePanel() {
       {status.available && canUpload ? <>
         <label className="block space-y-1 text-sm">
           <span>النسخة الموحّدة (البيانات والأشعّة)</span>
-          <input ref={input} className="block w-full min-w-0" type="file" accept=".tar.gz" disabled={busy}
+          {status.acceptsSignedProof ? <span className="block text-slate-600">
+            اختر ملف aqlanrestore الموقّع من مصدر موثوق، دون تقييد بتاريخ النسخة. تقبل ملفات tar.gz القديمة المعتمدة مسبقًا فقط.
+          </span> : null}
+          <input ref={input} className="block w-full min-w-0" type="file" accept={status.acceptsSignedProof ? ".aqlanrestore,.tar.gz" : ".tar.gz"} disabled={busy}
             onChange={(e) => { setFile(e.target.files?.[0] ?? null); setConfirmed(false); setError(""); }} />
         </label>
         <label className="flex gap-2 text-sm"><input type="checkbox" disabled={busy} checked={confirmed}

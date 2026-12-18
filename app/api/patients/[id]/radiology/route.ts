@@ -33,7 +33,7 @@ export async function GET(_: Request, params: Params) {
   const scope = await access(params);
   if (!scope) return reply({ message: "الطلبات غير متاحة." }, 403);
   try {
-    return reply({ canIssue: !!scope.doctorId, orders: (await listRadiologyRequests(scope.patientId)).map(present) });
+    return reply({ canIssue: !!scope.doctorId, requestScope: scope.doctorId ? scope.session.userId : null, orders: (await listRadiologyRequests(scope.patientId)).map(present) });
   } catch { return reply({ message: "تعذّر تحميل طلبات الأشعة." }, 500); }
 }
 
