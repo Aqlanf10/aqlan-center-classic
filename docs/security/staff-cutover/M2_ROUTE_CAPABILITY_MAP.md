@@ -24,7 +24,7 @@ The machine-checked source is [`M2_ROUTE_CAPABILITY_MAP.json`](M2_ROUTE_CAPABILI
 - **`owner-only`** — a protected-owner operation, never a delegable grant.
 - **`self`** — acts only on the caller's own data.
 - **`entry`** — login, session and logout (done in M1).
-- **`excluded`** — AI/Dot, out of scope.
+- **`excluded`** — outside canonical admission for this release (e.g. AI/Dot or an explicitly legacy-only operation). This designation does not grant access. The separate radiology list and issue endpoints remain patient-scoped and legacy-only; issuing also requires an eligible linked clinician.
 - **`canonical-done`** — already migrated: the procurement route (M3a) and the M2 slices recorded in §5.
 
 ### Unchanged business rules that still apply

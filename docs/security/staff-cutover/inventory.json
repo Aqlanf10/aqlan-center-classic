@@ -128,8 +128,7 @@
       "shared-authorized-media": 2,
       "staff-canonical-done": 385,
       "staff-entry": 5,
-      "staff-excluded": 16,
-      "staff-legacy-held": 2,
+      "staff-excluded": 18,
       "staff-owner-only": 36,
       "staff-self": 2,
       "unknown": 0,
@@ -18185,13 +18184,27 @@
         "admin",
         "doctor"
       ],
-      "classification": "staff-legacy-held",
+      "classification": "staff-excluded",
       "workflow": "patient-clinical",
-      "guard": "legacy administrator or doctor, active account, and canAccessPatient",
-      "scope": "selected patient; canonical staff envelopes are not admitted",
-      "data": "patient radiology orders, issuance eligibility, and issuing account scope when eligible",
+      "guard": {
+        "legacyRoles": [
+          "admin",
+          "doctor"
+        ],
+        "canonical": "excluded",
+        "requires": [],
+        "anyOf": []
+      },
+      "scope": "patient",
+      "data": {
+        "resource": "/api/patients/[id]/radiology",
+        "operation": "GET",
+        "projection": {
+          "legacy": "Patient-scoped list of radiology orders, issuance eligibility, and the account scope only for eligible issuers."
+        }
+      },
       "boundary": "read",
-      "reason": "legacy administrator or doctor, active account, and canAccessPatient",
+      "reason": "Excluded from canonical admission for this release. Legacy active administrator or doctor, with canAccessPatient; canonical staff envelopes remain refused.",
       "directHelperEvidence": [
         {
           "symbol": "requireSession",
@@ -18219,13 +18232,27 @@
         "admin",
         "doctor"
       ],
-      "classification": "staff-legacy-held",
+      "classification": "staff-excluded",
       "workflow": "patient-clinical",
-      "guard": "legacy administrator or doctor, active account, and canAccessPatient; linked issuing clinician required",
-      "scope": "selected patient; canonical staff envelopes are not admitted",
-      "data": "issued radiology order or idempotent replay",
+      "guard": {
+        "legacyRoles": [
+          "admin",
+          "doctor"
+        ],
+        "canonical": "excluded",
+        "requires": [],
+        "anyOf": []
+      },
+      "scope": "patient",
+      "data": {
+        "resource": "/api/patients/[id]/radiology",
+        "operation": "POST",
+        "projection": {
+          "legacy": "Issued patient-scoped order or an idempotent replay; no canonical capability granted."
+        }
+      },
       "boundary": "command or external effect",
-      "reason": "legacy administrator or doctor, active account, and canAccessPatient; linked issuing clinician required",
+      "reason": "Excluded from canonical admission for this release. Legacy active administrator or doctor with canAccessPatient and an eligible linked issuing clinician; canonical staff envelopes remain refused.",
       "directHelperEvidence": [
         {
           "symbol": "requireSession",

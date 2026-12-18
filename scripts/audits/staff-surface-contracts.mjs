@@ -155,14 +155,6 @@ const publicData = {
 };
 export function externalContract(route, method, access) {
   const key = method + ' ' + route;
-  if (route==='/api/patients/[id]/radiology' && Array.isArray(access) && ['GET','POST'].includes(method)) {
-    const guard = 'legacy administrator or doctor, active account, and canAccessPatient';
-    return {
-      guard: method==='POST' ? guard + '; linked issuing clinician required' : guard,
-      scope: 'selected patient; canonical staff envelopes are not admitted',
-      data: method==='POST' ? 'issued radiology order or idempotent replay' : 'patient radiology orders, issuance eligibility, and issuing account scope when eligible',
-    };
-  }
   if (manifests.has(route)) return {guard:'public proxy exemption; manifest GET',scope:'public branding',data:'installation metadata, name, icons and start URL'};
   if (access==='shared-media') return {guard:'staff session with conversation visibility or signed patient portal session',scope:'authorized message attachment and conversation',data:route.includes('/voice/')?'voice attachment bytes':'file attachment bytes'};
   if (access==='canonical') {
