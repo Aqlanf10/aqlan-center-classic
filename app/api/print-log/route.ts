@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { JSON_BODY_LIMIT_BYTES } from "@/lib/security-limits";
 import { bodyErrorResponse, readJsonBody } from "@/lib/http-body";
+import { getRadiologyRequest, registerRadiologyPrint } from "@/lib/radiology-requests";
 import { getPrescription, recordAudit, recordPrint } from "@/lib/db";
 import { canAccessPatient } from "@/lib/patient-access";
 import { selectRequestStaffEnvelope } from "@/lib/staff-session-admission";
@@ -12,7 +13,7 @@ import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-const DOC_TYPES = ["receipt", "invoice", "voucher", "statement", "prescription"] as const;
+const DOC_TYPES = ["receipt", "invoice", "voucher", "statement", "prescription", "radiology"] as const;
 
 /**
  * يسجّل طبعة مستند ويقول إن كانت إعادة.
@@ -53,6 +54,20 @@ export async function POST(request: Request) {
 
   /* الوصفات وثائق سريرية: طباعتها وإعادة طباعتها للطبيب والمدير — والسندات
      المالية للإدارة والاستقبال. فحص النوع قبل فحص الدور. */
+  if (docType === "radiology") {
+    if (!["doctor", "admin"].includes(session.role) || !/^[1-9]\d*$/.test(docId) || !Number.isSafeInteger(Number(docId))) {
+      return NextResponse.json({ message: "الطلب غير متاح." }, { status: 403, headers: NO_STORE });
+    }
+    const order = await getRadiologyRequest(Number(docId)).catch(() => null);
+    if (!order || !await canAccessPatient(session, order.patientId).catch(() => false)) {
+      return NextResponse.json({ message: "الطلب غير متاح." }, { status: 404, headers: NO_STORE });
+    }
+    try {
+      return NextResponse.json(await registerRadiologyPrint(order.id, session.username, session.role), { headers: NO_STORE });
+    } catch {
+      return NextResponse.json({ message: "تعذّر تسجيل الطباعة." }, { status: 500, headers: NO_STORE });
+    }
+  }
   if (docType === "prescription") {
     if (!isAdmin(session.role) && session.role !== "doctor") {
       return NextResponse.json({ message: "طباعة الوصفات للطبيب والمدير." }, { status: 403 });

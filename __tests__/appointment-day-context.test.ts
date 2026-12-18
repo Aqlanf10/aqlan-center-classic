@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AppointmentsPage from "../app/appointments/page";
 import { AppointmentReminder } from "../components/AppointmentReminder";
@@ -355,6 +356,22 @@ describe("appointment day result ownership (actual page handlers, synthetic tran
 });
 
 describe("manual reminder page wiring (shared control, synthetic transport)", () => {
+  it.each(["list", "chairs"])("offers a booking confirmation draft only for booked appointments in %s", async (view) => {
+    refresh();
+    reads[1].pending.resolve(response(["booked", "arrived", "done", "cancelled", "no_show"].map((status, index) => ({
+      ...appointment, id: 20 + index, scheduledTime: `1${index}:00`, status, patientPhone: `70000931${index}`,
+    }))));
+    await flush();
+    if (view === "chairs") click("🪑 كراسي (3)");
+    const drafts = render()
+      .filter((node) => typeof node.type === "function" && node.type.name === "ConfirmationButton")
+      .map((node) => renderToStaticMarkup(node))
+      .filter(Boolean);
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toContain("wa.me/967700009310?");
+    expect(writes()).toHaveLength(0);
+  });
+
   function reminder() { return find((node) => node.type === AppointmentReminder); }
   function confirmReminder() {
     const control = reminder();

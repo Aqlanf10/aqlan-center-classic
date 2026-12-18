@@ -1,4 +1,5 @@
 import { clinicDateString } from "@/lib/schedule";
+import { csvCell } from "./csv";
 import { formatMoney, type Currency } from "@/lib/money";
 import { CLINIC_ZONE_FALLBACK } from "./clinicZone";
 
@@ -376,15 +377,7 @@ export function exportLabAccountingToCsv(params: LabAccountingExportParams) {
     "تاريخ آخر طلب",
   ];
 
-  const escapeCsv = (val: string | number | null | undefined) => {
-    const s = String(val ?? "");
-    if (s.includes(",") || s.includes('"') || s.includes("\n")) {
-      return `"${s.replace(/"/g, '""')}"`;
-    }
-    return s;
-  };
-
-  const headerRow = columns.map(escapeCsv).join(",");
+  const headerRow = columns.map(csvCell).join(",");
   const dataRows = params.rows.map((r, idx) => {
     return [
       idx + 1,
@@ -404,7 +397,7 @@ export function exportLabAccountingToCsv(params: LabAccountingExportParams) {
       formatMoney(r.dueMinor, params.baseCurrency),
       r.lastOrderDate || "—",
     ]
-      .map(escapeCsv)
+      .map(csvCell)
       .join(",");
   });
 
@@ -431,7 +424,7 @@ export function exportLabAccountingToCsv(params: LabAccountingExportParams) {
     formatMoney(totalDue, params.baseCurrency),
     "—",
   ]
-    .map(escapeCsv)
+    .map(csvCell)
     .join(",");
 
   const csvContent = `\uFEFF${[headerRow, ...dataRows, totalRow].join("\n")}`;

@@ -27,7 +27,6 @@ import { CLINIC_BASE_CURRENCY, CURRENCIES, formatMoney, type Currency } from "@/
 import { PageHeader } from "@/components/PageHeader";
 import {
   DENTAL_SUPPLY_PRESETS,
-  EXPIRY_SOON_DAYS,
   MOVEMENT_LABEL,
   STOCK_STATUS_LABEL,
   calculateInventoryHealth,
@@ -1290,7 +1289,7 @@ function InventoryOverviewContent({ integrationEnabled }: { integrationEnabled: 
               {alerts.soon.length > 0 ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs">
                   <p className="font-extrabold text-amber-900">
-                    تقارب الانتهاء خلال {EXPIRY_SOON_DAYS} يوم ({alerts.soon.length})
+                    دفعات تقارب انتهاء الصلاحية ({alerts.soon.length})
                   </p>
                   <ul className="mt-2 space-y-1.5 text-amber-900">
                     {alerts.soon.slice(0, 4).map((a) => (

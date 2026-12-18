@@ -43,6 +43,10 @@ const baseline = [
 // Literal reviewed deltas only; do not generalize to whitespace, callback or
 // arbitrary setter removal. Every approved insertion must occur exactly once.
 const reviewedMirrorChanges = {
+  payload: [[
+    "unitPriceMinor: parseAmount(draft.price, draft.currency),",
+    "unitPriceMinor: parseAmount(draft.price, draft.currency) ?? 0,",
+  ]],
   load: [
     ['lastAutoTreatment.current = ""; setDisplayedAutoTreatment("");', 'lastAutoTreatment.current = "";'],
     ["lastAppliedOwner.current = owner; setAppliedOwner(owner);", "lastAppliedOwner.current = owner;"],
@@ -83,7 +87,7 @@ describe("actual visit workspace retains its authoritative contracts", () => {
     const from = source.indexOf(start); expect(from).toBeGreaterThan(-1);
     const to = source.indexOf(end, from); expect(to).toBeGreaterThan(from);
     const slice = source.slice(from, to);
-    expect(fingerprint(label === "load" || label === "sign" ? restoreReviewedHistoricalSlice(slice, label) : slice)).toBe(sha);
+    expect(fingerprint(label === "load" || label === "sign" || label === "payload" ? restoreReviewedHistoricalSlice(slice, label) : slice)).toBe(sha);
   });
   it("changes only the owner-guarded save failure presentation from the prior reviewed send boundary", () => {
     const send = section(source, "  const send = useCallback(", "  /** التوقيع");
@@ -184,7 +188,10 @@ describe("actual visit workspace retains its authoritative contracts", () => {
     expect(source).toContain("dismissReview();");
     expect(source).toContain('busy ? "إغلاق المراجعة — التوقيع قيد الانتظار" : "رجوع — أكمل العمل"');
     expect(source).toContain("إغلاق المراجعة لا يلغي الطلب");
-    expect(source).toContain('<button onClick={() => void send(payload())} disabled={busy}');
+    expect(source).toContain('<button onClick={() => void saveDraft()} disabled={busy}');
+    expect(source).toContain("const saveDraft = () => invalidPriceIndex < 0 && send(payload());");
+    expect(source.match(/send\(payload\(\)\)/g)).toHaveLength(1);
+    expect(source.match(/await saveDraft\(\)/g)).toHaveLength(2);
   });
 });
 

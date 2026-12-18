@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { backupSelectColumns, insertStatement, insertionOrder, sequenceResets, sqlValue, sqlValueForColumn } from "../lib/backup";
 
 describe("النسخة الاحتياطية", () => {
+  it("rejects incomplete selected rows without changing explicit SQL NULLs", () => {
+    const write = (row: Record<string, unknown>) => insertStatement("fixture", ["id", "note"], row);
+    expect(write({ id: 1, note: null })).toBe('INSERT INTO fixture ("id", "note") VALUES (1, NULL);');
+    expect(write({ id: 0, note: "" })).toBe("INSERT INTO fixture (\"id\", \"note\") VALUES (0, '');");
+    for (const row of [{ id: 1 }, { id: 1, note: undefined }, Object.create({ id: 1, note: "inherited" })]) {
+      expect(() => write(row)).toThrow("Backup row is missing a selected column");
+    }
+  });
+
   it("projects scalar dates and timestamps as PostgreSQL ISO text before driver decoding", () => {
     expect(backupSelectColumns([
       { column_name: "recorded_at", data_type: "timestamp with time zone" },

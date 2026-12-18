@@ -13,11 +13,26 @@
  * داخل ملاحظة فيُقسم الصف صفّين، وعلامة اقتباس فتُنهي الخلية في منتصفها. الاقتباس
  * المزدوج يعالجها كلها.
  */
-export function csvCell(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  const text = String(value);
-  if (!/[",\n\r]/.test(text)) return text;
+function encodeCell(value: unknown, alwaysQuote: boolean): string {
+  const raw = String(value ?? "");
+  // Quoting is CSV syntax. A spreadsheet may still evaluate the decoded cell.
+  // Inspect compatibility characters without rewriting the original Arabic text.
+  const probe = raw.normalize("NFKC");
+  const risky = /^[\p{White_Space}\p{Cf}\p{Cc}]*[=+\-@]/u.test(probe)
+    || /^[\p{Z}\p{Cf}]*[\t\r\n]/u.test(probe);
+  const numeric = typeof value === "bigint" || (typeof value === "number" && Number.isFinite(value))
+    || /^-(?:\d{1,3}(?:,\d{3})+|[0-9٠-٩۰-۹]+)(?:[.٫][0-9٠-٩۰-۹]+)?(?: (?:YER|SAR|USD|ر\.ي|ر\.س|\$))?$/.test(raw);
+  const text = risky && !numeric ? "'" + raw : raw;
+  if (!alwaysQuote && !/[",\n\r]/.test(text)) return text;
   return `"${text.replace(/"/g, '""')}"`;
+}
+
+export function csvCell(value: unknown): string {
+  return encodeCell(value, false);
+}
+
+export function quotedCsvCell(value: unknown): string {
+  return encodeCell(value, true);
 }
 
 export function csvRow(cells: unknown[]): string {

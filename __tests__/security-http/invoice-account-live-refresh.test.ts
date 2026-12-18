@@ -30,9 +30,9 @@ async function seed(paid = 0) {
   }
   return { patientId, invoice, receiptId };
 }
-async function open(patientId: number, width = 390, tab = "account") {
+async function open(patientId: number, width = 390, tab = "account", role: "admin" | "reception" = "admin") {
   const context = await browser.newContext({ viewport: { width, height: 1040 }, locale: "ar-YE", serviceWorkers: "block" });
-  const [name, ...value] = h.sessions.admin.cookie.split("=");
+  const [name, ...value] = h.sessions[role].cookie.split("=");
   await context.addCookies([{ name, value: value.join("="), url: baseUrl }]);
   const page = await context.newPage(); page.setDefaultTimeout(15000);
   page.on("dialog", dialog => void dialog.accept());
@@ -72,6 +72,32 @@ async function opening(page: Page, existing: boolean) {
 }
 
 describe("authoritative live financial refresh through the invoice owner callback", () => {
+  it.each([390, 1280])("reception summary collection refreshes the open ledger without reload at %ipx", async width => {
+    const { patientId, invoice } = await seed();
+    const { context, page } = await open(patientId, width, "account", "reception");
+    try {
+      const desk = page.getByRole("region", { name: "الرصيد الفردي" });
+      const balance = page.getByTestId("account-canonical-balance").locator("p").first();
+      const checkBalance = async (amount: number) => {
+        const formatted = formatMoney(amount, "YER");
+        await expect.poll(async () => ({
+          summary: await desk.getByText(`المتبقي على الحساب: ${formatted}`, { exact: true }).isVisible(),
+          detail: await balance.allTextContents(),
+        }), { timeout: 5000 }).toEqual({ summary: true, detail: [`على المريض ${formatted}`] });
+      };
+      await checkBalance(1000);
+      await desk.getByRole("combobox").selectOption(`invoice-${invoice.id}`);
+      await desk.getByRole("button", { name: "تحصيل دفعة", exact: true }).click();
+      const modal = page.getByRole("dialog", { name: /تحصيل دفعة/ });
+      await modal.getByLabel("المبلغ", { exact: true }).fill("٤٠٠");
+      await modal.getByRole("button", { name: /سجّل الدفعة/ }).click();
+      await desk.getByText(/تم التحصيل/).waitFor();
+      await checkBalance(600);
+      expect((await db.query("SELECT invoice_id, amount_minor::int AS amount FROM payments WHERE patient_id=$1", [patientId])).rows)
+        .toEqual([{ invoice_id: invoice.id, amount: 400 }]);
+    } finally { await context.close(); }
+  });
+
   it.each([390, 1280, 1448])("refreshes canonical ledger and patient header after collection and correction without reload at %ipx", async width => {
     const { patientId, invoice } = await seed(); const { context, page } = await open(patientId, width);
     try {

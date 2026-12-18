@@ -2,12 +2,12 @@
   "format": "aqlan-current-schema-contract",
   "formatVersion": 1,
   "generatedBy": "ensureSchema()",
-  "generatedOnServerVersion": "18.6",
+  "generatedOnServerVersion": "18.7",
   "counts": {
-    "tables": 220,
-    "columns": 2555,
-    "constraints": 3312,
-    "indexes": 613,
+    "tables": 221,
+    "columns": 2565,
+    "constraints": 3328,
+    "indexes": 616,
     "triggers": 215
   },
   "tables": {
@@ -20632,6 +20632,10 @@
           "type": "int4",
           "nullable": false
         },
+        "prescribing_doctor_name": {
+          "type": "text",
+          "nullable": true
+        },
         "status": {
           "type": "text",
           "nullable": false
@@ -21437,6 +21441,106 @@
           ]
         }
       }
+    },
+    "radiology_requests": {
+      "columns": {
+        "center_name": {
+          "type": "text",
+          "nullable": false
+        },
+        "created_at": {
+          "type": "timestamptz",
+          "nullable": false
+        },
+        "created_by": {
+          "type": "text",
+          "nullable": false
+        },
+        "doctor_name": {
+          "type": "text",
+          "nullable": false
+        },
+        "doctor_party_id": {
+          "type": "int4",
+          "nullable": false
+        },
+        "id": {
+          "type": "int4",
+          "nullable": false
+        },
+        "patient_id": {
+          "type": "int4",
+          "nullable": false
+        },
+        "request_key": {
+          "type": "uuid",
+          "nullable": false
+        },
+        "requested_study": {
+          "type": "text",
+          "nullable": false
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "unique": [
+        [
+          "patient_id",
+          "created_by",
+          "request_key"
+        ]
+      ],
+      "checks": [
+        "radiology_requests_center_name_check",
+        "radiology_requests_doctor_name_check",
+        "radiology_requests_requested_study_check"
+      ],
+      "foreignKeys": [
+        {
+          "columns": [
+            "doctor_party_id"
+          ],
+          "refTable": "parties",
+          "refColumns": [
+            "id"
+          ]
+        },
+        {
+          "columns": [
+            "patient_id"
+          ],
+          "refTable": "patients",
+          "refColumns": [
+            "id"
+          ]
+        }
+      ],
+      "indexes": {
+        "radiology_requests_patient_id_created_by_request_key_key": {
+          "columns": [
+            "patient_id",
+            "created_by",
+            "request_key"
+          ],
+          "unique": true
+        },
+        "radiology_requests_patient_idx": {
+          "columns": [
+            "patient_id",
+            "created_at",
+            "id"
+          ],
+          "unique": false
+        },
+        "radiology_requests_pkey": {
+          "columns": [
+            "id"
+          ],
+          "unique": true
+        }
+      },
+      "triggers": {}
     },
     "retired_patient_numbers": {
       "columns": {

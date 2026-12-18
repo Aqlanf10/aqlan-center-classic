@@ -42,7 +42,7 @@ describe("patient appointment history index provenance", () => {
       "0105_supplier_advances_and_opening_import.sql",
       "0106_owner_setup_tokens.sql",
       "0107_hr_person_identity_and_lifecycle.sql",
-    "0108_lab_operations_custody_and_agreements.sql",
+    "0108_lab_operations_custody_and_agreements.sql", "0109_prescription_doctor_snapshot.sql", "0110_radiology_requests.sql",
     ]);
   });
 

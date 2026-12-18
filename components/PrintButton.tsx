@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
  * ينتظر زر السند تأكيد تسجيل محاولة الطباعة قبل فتح حوار المتصفح.
  */
 export function PrintButton({ docType, docId }: {
-  docType?: "receipt" | "invoice" | "voucher" | "statement" | "prescription";
+  docType?: "receipt" | "invoice" | "voucher" | "statement" | "prescription" | "radiology";
   docId?: string | number;
 } = {}) {
   const [busy, setBusy] = useState(false);
@@ -22,7 +22,7 @@ export function PrintButton({ docType, docId }: {
 
   useEffect(() => {
     delete document.documentElement.dataset.reprint;
-    if (docType !== "receipt") return;
+    if (docType !== "receipt" && docType !== "radiology") return;
     const disarm = () => { delete document.documentElement.dataset.registeredReceipt; };
     const shortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "p") {
@@ -55,7 +55,7 @@ export function PrintButton({ docType, docId }: {
           body: JSON.stringify({ docType, docId }),
         });
         const payload = await response.json().catch(() => null);
-        if (docType === "receipt" && (!response.ok || typeof payload?.reprint !== "boolean" || !Number.isSafeInteger(payload.previous))) throw new Error("print_registration_failed");
+        if ((docType === "receipt" || docType === "radiology") && (!response.ok || typeof payload?.reprint !== "boolean" || !Number.isSafeInteger(payload.previous))) throw new Error("print_registration_failed");
         if (payload?.reprint) {
           // تُكشف العلامة في الصفحة نفسها، ثم يُنتظر إطار رسم واحد لتخرج معها.
           document.documentElement.dataset.reprint = "true";
@@ -67,6 +67,7 @@ export function PrintButton({ docType, docId }: {
     } catch {
       delete document.documentElement.dataset.registeredReceipt;
       if (docType === "receipt") setError("تعذّر تأكيد تسجيل طباعة السند. تحقّق من الاتصال ثم أعد المحاولة.");
+      else if (docType === "radiology") setError("تعذّر تسجيل طباعة طلب الأشعة. أعد المحاولة.");
       else window.print();
     } finally {
       pending.current = false;

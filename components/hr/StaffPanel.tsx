@@ -1,5 +1,6 @@
 "use client";
 
+import { csvRow } from "@/lib/csv";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Download, PowerOff, Printer, UserPlus } from "lucide-react";
@@ -131,8 +132,7 @@ export function HrStaffPanel() {
       m.currentPay?.terms ? HR_CONTRACT_KIND_LABEL[m.currentPay.terms.kind] : "يحتاج مراجعة",
       m.userId !== null ? "مرتبط" : "بلا حساب",
     ]);
-    const esc = (v: string | number) => (/[",\n\r]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-    const csv = "\uFEFF" + [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\r\n");
+    const csv = "\uFEFF" + [headers, ...rows].map(csvRow).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

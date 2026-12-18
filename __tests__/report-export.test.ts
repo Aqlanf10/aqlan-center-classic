@@ -8,6 +8,10 @@ const rows = [{ name: '=HYPERLINK("bad")', amount: 123456, currency: "USD" },
   { name: "علي, أحمد", amount: 123456, currency: "YER" }];
 
 describe("report exports", () => {
+  it("protects hidden formula prefixes without changing negative money cells", () => {
+    const csv = reportCsv(columns, [{ name: "\u200f=1", amount: -123456, currency: "USD" }], "YER");
+    expect(csv).toContain("\"'\u200f=1\",\"-1,234.56 USD\"");
+  });
   it("quotes grouping commas and preserves currencies without extra hidden columns", () => {
     const csv = reportCsv(columns, rows, "YER");
     expect(csv).toContain('"1,234.56 USD"');

@@ -10,7 +10,8 @@ import { assertRealPostgresUrl, dropPublicSchema, stubPostgresEnv } from "./_set
 assertRealPostgresUrl();
 stubPostgresEnv();
 
-const { getPool, resetPoolForTesting, ensureSchema, searchPatients, duplicateCandidates } = await import("../../lib/db");
+const { getPool, resetPoolForTesting, ensureSchema, searchPatients, duplicateCandidates, duplicateCandidatesWith } = await import("../../lib/db");
+const { findDuplicates } = await import("../../lib/duplicates");
 const { normalizeSearchText, normalizedSql } = await import("../../lib/patient-search");
 
 const ids: Record<string, number> = {};
@@ -28,12 +29,28 @@ beforeAll(async () => {
   await add("fatima", `INSERT INTO patients (patient_number, full_name, phone) VALUES ('PS-2', 'فاطمة مصطفى', '0733444555') RETURNING id`, []);
   await add("child", `INSERT INTO patients (patient_number, full_name, guardian_name, guardian_phone, national_id)
     VALUES ('PS-3', 'مُحَمَّد علي', 'علي سعيد', '771999888', '01010123456') RETURNING id`, []);
+  await add("alternate", `INSERT INTO patients (patient_number, full_name, alt_phone)
+    VALUES ('PS-4', 'نموذج اصطناعي', '٧٠٠٠٠٠٠٤٣') RETURNING id`, []);
 }, 120_000);
 afterAll(async () => { await resetPoolForTesting(); });
 
 const found = async (term: string) => (await searchPatients(term, 20)).map((row) => row.id);
 
 describe("(PAT-1) smart patient search", () => {
+  it.each([
+    ["٧٧٠١١١٢٢٢", "ahmad"],
+    ["۰۷۷۰۱۱۱۲۲۲", "ahmad"],
+    ["+967 700 000 043", "alternate"],
+    ["٧٠٠٠٠٠٠٤٤", null],
+  ])("reviews phone matches independently of the name (%s)", async (phone, key) => {
+    const input = { fullName: "مراجع مختلف", phone, altPhone: null, birthYear: null };
+    for (const candidates of [await duplicateCandidates(input), await duplicateCandidatesWith(getPool(), input)]) {
+      const matches = findDuplicates(input, candidates);
+      expect(matches.map(m => [m.patient.id, m.reason])).toEqual(key ? [[ids[key], "phone"]] : []);
+      if (key === "alternate") expect(matches[0].patient.altPhone).toBe("٧٠٠٠٠٠٠٤٣");
+    }
+  });
+
   it("finds names regardless of hamza, taa marbuta, alef maqsura and diacritics", async () => {
     expect(await found("احمد")).toContain(ids.ahmad);
     expect(await found("فاطمه")).toContain(ids.fatima);

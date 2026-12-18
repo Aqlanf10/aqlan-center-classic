@@ -369,9 +369,11 @@ interface PatientLedgerProps {
   onNavigationGuardChange?: (guard: () => boolean) => () => void;
   accountDetails?: ReactNode;
   receptionSchedules?: boolean;
+  /** Refresh the open account after a confirmed payment in the reception summary. */
+  receptionReceiptId?: number | null;
 }
 
-export function PatientLedger({ patientId, visitId, selectionContextKey = "", onClinicalChange, entryRequestKey = 0, onEntryRequestConsumed, onNavigationGuardChange, accountDetails, receptionSchedules }: PatientLedgerProps) {
+export function PatientLedger({ patientId, visitId, selectionContextKey = "", onClinicalChange, entryRequestKey = 0, onEntryRequestConsumed, onNavigationGuardChange, accountDetails, receptionSchedules, receptionReceiptId }: PatientLedgerProps) {
   const session = useSession();
   // A fresh patient/principal/permission owner cannot reuse another owner's read.
   const scope = JSON.stringify([patientId, session, visitId??null]);
@@ -449,7 +451,7 @@ export function PatientLedger({ patientId, visitId, selectionContextKey = "", on
   const reconciliationRecovery = reconciliationRecoveries.get(recoveryKey) ?? null;
   if (!session) return <p role="status" className="p-4 text-sm text-slate-500">غير مصرّح لك بعرض حساب المريض.</p>;
   return <PatientLedgerContent key={scope} reconciliationRecovery={reconciliationRecovery} patientId={patientId} visitId={visitId} selectionContextKey={selectionContextKey} onClinicalChange={onClinicalChange} entryRequestKey={entryRequestKey} onEntryRequestConsumed={onEntryRequestConsumed} onNavigationGuardChange={onNavigationGuardChange}
-    accountDetails={accountDetails} receptionSchedules={receptionSchedules} financialRecovery={financialRecovery} restoredCommandKey={restoredCommandKey}
+    accountDetails={accountDetails} receptionSchedules={receptionSchedules} receptionReceiptId={receptionReceiptId} financialRecovery={financialRecovery} restoredCommandKey={restoredCommandKey}
     debtRecovery={debtRecoveries.get(recoveryKey)??null}
     moneyRecovery={moneyRecoveries.get(recoveryKey)??null} onMoneyRecoveryChange={command=>{
       if(recoveryLifetime.current.owner!==recoveryOwner||!recoveryLifetime.current.active)return;
@@ -481,7 +483,7 @@ export function PatientLedger({ patientId, visitId, selectionContextKey = "", on
     }} />;
 }
 
-function PatientLedgerContent({ reconciliationRecovery, patientId, visitId, selectionContextKey = "", onClinicalChange, entryRequestKey = 0, onEntryRequestConsumed, onNavigationGuardChange, recovery, onRecoveryChange, debtRecovery,onDebtRecoveryChange,maintenanceRecovery,onMaintenanceRecoveryChange,revisionRecovery,onRevisionRecoveryChange,historicalRecovery,onHistoricalRecoveryChange,moneyRecovery,onMoneyRecoveryChange,accountDetails,receptionSchedules,financialRecovery,restoredCommandKey }: PatientLedgerProps & { reconciliationRecovery: ReconciliationDraft | null; recovery: InvoiceCommandState | null; onRecoveryChange: (command: InvoiceCommandState | null) => void;debtRecovery:DebtRepaymentCommand|null;onDebtRecoveryChange:(command:DebtRepaymentCommand|null)=>void;financialRecovery:FinancialRecoveryControl;restoredCommandKey:string;moneyRecovery:DurableMoneyCommand|null;onMoneyRecoveryChange:(command:DurableMoneyCommand|null)=>void;historicalRecovery:HistoricalCorrectionCommand|null;onHistoricalRecoveryChange:(command:HistoricalCorrectionCommand|null)=>void;maintenanceRecovery:InvoiceMaintenanceCommand|null;onMaintenanceRecoveryChange:(command:InvoiceMaintenanceCommand|null)=>void;revisionRecovery:InvoiceRevisionCommand|null;onRevisionRecoveryChange:(command:InvoiceRevisionCommand|null)=>void }) {
+function PatientLedgerContent({ reconciliationRecovery, patientId, visitId, selectionContextKey = "", onClinicalChange, entryRequestKey = 0, onEntryRequestConsumed, onNavigationGuardChange, recovery, onRecoveryChange, debtRecovery,onDebtRecoveryChange,maintenanceRecovery,onMaintenanceRecoveryChange,revisionRecovery,onRevisionRecoveryChange,historicalRecovery,onHistoricalRecoveryChange,moneyRecovery,onMoneyRecoveryChange,accountDetails,receptionSchedules,receptionReceiptId,financialRecovery,restoredCommandKey }: PatientLedgerProps & { reconciliationRecovery: ReconciliationDraft | null; recovery: InvoiceCommandState | null; onRecoveryChange: (command: InvoiceCommandState | null) => void;debtRecovery:DebtRepaymentCommand|null;onDebtRecoveryChange:(command:DebtRepaymentCommand|null)=>void;financialRecovery:FinancialRecoveryControl;restoredCommandKey:string;moneyRecovery:DurableMoneyCommand|null;onMoneyRecoveryChange:(command:DurableMoneyCommand|null)=>void;historicalRecovery:HistoricalCorrectionCommand|null;onHistoricalRecoveryChange:(command:HistoricalCorrectionCommand|null)=>void;maintenanceRecovery:InvoiceMaintenanceCommand|null;onMaintenanceRecoveryChange:(command:InvoiceMaintenanceCommand|null)=>void;revisionRecovery:InvoiceRevisionCommand|null;onRevisionRecoveryChange:(command:InvoiceRevisionCommand|null)=>void }) {
   // (TD-05) الأساس دستوري من الكود.
   const fallbackBase: Currency = CLINIC_BASE_CURRENCY;
 
@@ -622,7 +624,7 @@ function PatientLedgerContent({ reconciliationRecovery, patientId, visitId, sele
     lifetime.active = true;
     queueMicrotask(() => { if (mounted) void load(); });
     return () => { mounted = false; lifetime.active = false; lifetime.generation++; lifetime.controller?.abort(); };
-  }, [load]);
+  }, [load, receptionReceiptId]);
 
   const send = useCallback(async (run: (signal?: AbortSignal) => Promise<Response>, inspect?: (response: Response, payload: unknown) => boolean, boundedInvoice = false) => {
     if (writePending.current || busy || !financialRecovery.ready || !readRef.current.active || !readRef.current.authorized) return null;
@@ -1787,6 +1789,14 @@ function InvoiceForm({ patientId, visitId, base, services, onReloadCatalogue, bu
   };
 
   if (!canSubmit) return <p role="status" className="text-sm text-slate-500">لا توجد صلاحية لإصدار فاتورة في الجلسة الحالية.</p>;
+  const crownDoctors = new Map<string, string>();
+  const mixedCrownDoctors = !historical && rows.some(({ labWork, doctorId }) => {
+    if (!doctorId || labWork?.groupKind !== "multi_crown" || labWork.expectedRevision !== 0) return false;
+    const first = crownDoctors.get(labWork.intentId);
+    if (first) return first !== doctorId;
+    crownDoctors.set(labWork.intentId, doctorId);
+    return false;
+  });
   return (
     <section className={`mb-4 ${workspace.workspace} ${historical ? workspace.legacy : ""}`} aria-label={historical ? "اتفاق تاريخي متعدد البنود" : "فاتورة جديدة"} data-testid="invoice-workspace">
       <header className={workspace.header}>
@@ -1807,13 +1817,23 @@ function InvoiceForm({ patientId, visitId, base, services, onReloadCatalogue, bu
           }
         }
         if (selectedLabTeeth.size <= 1) return null;
+        const candidates = rows.filter(member => member.toothCode && selectedLabTeeth.has(member.toothCode));
+        const canGroupCrowns = labWorkSupported && candidates.every(member =>
+          serviceOf(member.serviceId)?.category === "crown" && !member.labWork && !currentPreview?.byRow.get(member.key)?.labWork);
         return (
           <>
             <p role="status" data-testid="invoice-lab-group-guidance" className="mb-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
               اربط مواصفات المختبر ببنود الفاتورة قبل الحفظ ليظهر الطلب نفسه عند فتح الزيارة أو الفاتورة. ويمكن للطبيب أو الإدارة إصدار طلب مختبر موحّد مستقل أدناه.
             </p>
-            {labWorkSupported && selectedLabTeeth.size > 1 && rows.filter(member => member.toothCode && selectedLabTeeth.has(member.toothCode)).every(member =>
-              serviceOf(member.serviceId)?.category === "crown" && !member.labWork && !currentPreview?.byRow.get(member.key)?.labWork) ? (
+            {canGroupCrowns && (
+              <p className="mb-2 text-xs font-bold text-slate-700">إرسالية التيجان المجمّعة تخص طبيبًا واحدًا فقط.</p>
+            )}
+            {canGroupCrowns && new Set(candidates.map(member => member.doctorId).filter(Boolean)).size > 1 && (
+              <p role="alert" className="mb-2 text-xs font-bold text-amber-900">
+                اخترت أطباء مختلفين لهذه التيجان. راجع الطبيب المكلّف بكل بند قبل التجميع أو أنشئ طلبًا مستقلًا لكل طبيب.
+              </p>
+            )}
+            {canGroupCrowns ? (
               <button type="button" className={workspace.review} disabled={busy || commandLocked}
                 onClick={() => {
                   if (!canEditRows.current()) return;
@@ -2233,6 +2253,11 @@ function InvoiceForm({ patientId, visitId, base, services, onReloadCatalogue, bu
 
       </aside>
       <div className={workspace.saveActions}>
+      {mixedCrownDoctors && (
+        <p role="alert" className="mb-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+          تضم إرسالية التيجان أطباء مختلفين. راجع التجميع قبل الحفظ واجعل لكل طبيب إرسالية مستقلة.
+        </p>
+      )}
       {blockedLines.length > 0 ? (
         <p role="alert" data-testid="invoice-save-blocked"
           className="mb-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">

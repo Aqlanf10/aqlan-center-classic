@@ -185,6 +185,7 @@ beforeEach(() => {
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     if (url === "/api/patients/901/ledger") return Promise.resolve(json(ledger));
     if (url === "/api/services") return Promise.resolve(json(services));
+    if (url === "/api/lab/work-intents/capability") return Promise.resolve(json({ supported: true }));
     if (url === "/api/parties?kind=doctor") return Promise.resolve(json([{ id: 11, name: "Synthetic doctor one", kind: "doctor" }, { id: 12, name: "Synthetic doctor two", kind: "doctor" }]));
     if (url === "/api/invoices/clinical-preview") {
       const request = JSON.parse(String(init?.body)) as Body;
@@ -211,6 +212,40 @@ afterEach(() => {
 });
 
 describe("InvoiceForm grouped tooth editing", () => {
+  it.each([
+    ["11", "11", false],
+    ["11", "12", true],
+    ["11", "", false],
+    ["", "", false],
+  ] as const)("advises on crown doctors %s / %s without submitting", async (first, second, mixed) => {
+    await openForm(); selectService("crown"); confirmTeeth([16, 26]);
+    change(node("invoice-provider-0"), first);
+    click(node("invoice-split-tooth-1"));
+    change(node("invoice-provider-1"), second);
+    const form = renderForm();
+    expect(text(form)).toContain("إرسالية التيجان المجمّعة تخص طبيبًا واحدًا");
+    expect(text(form).includes("اخترت أطباء مختلفين")).toBe(mixed);
+    const group = elements(form).find(one => one.type === "button" && text(one).includes("ربط الأسنان المحددة"))!;
+    expect(group.props.disabled).toBeFalsy();
+    click(group);
+    const linked = renderForm();
+    expect(text(linked).includes("تضم إرسالية التيجان أطباء مختلفين")).toBe(mixed);
+    expect(node("invoice-provider-0", linked).props.value).toBe(first);
+    expect(node("invoice-provider-1", linked).props.value).toBe(second);
+    click(node("treatment-entry-open", renderLedger()));
+    expect(calls("/api/invoices")).toHaveLength(0);
+    expect(journal.reserved).toHaveLength(0);
+  });
+
+  it("leaves a single crown request free of grouping guidance", async () => {
+    await openForm(); selectService("crown"); confirmTeeth([16]);
+    click(elements(renderForm()).find(one => one.type === "button" && text(one).includes("مواصفات المختبر — سن 16"))!);
+    expect(text(renderForm())).not.toMatch(/إرسالية التيجان|أطباء مختلفين/);
+    click(node("treatment-entry-open", renderLedger()));
+    expect(calls("/api/invoices")).toHaveLength(0);
+    expect(journal.reserved).toHaveLength(0);
+  });
+
   it("reviews and saves different filling surfaces in one priced entry with independent canonical teeth", async () => {
     await openForm(); selectService("filling"); confirmTeeth([26, 16], 0, { 16: "OM", 26: "DB" });
     expect(cards()).toHaveLength(1);

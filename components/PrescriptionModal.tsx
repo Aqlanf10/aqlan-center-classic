@@ -55,6 +55,7 @@ const LANG_LABELS: { key: InstructionsLang; label: string }[] = [
 interface PrescriptionModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onSaved?: () => void;
   /** اختياري (من عمل الوكيل المساعد): وصفة من مساحة الزيارة قد لا تملك ملفًّا
    * مرتبطًا بعد — فتُكتب بيانات المريض نصًّا حتى يُربط. */
   patientId?: number | null;
@@ -80,6 +81,7 @@ export function PrescriptionModal(props: PrescriptionModalProps) {
 function PrescriptionModalForm({
   isOpen,
   onClose,
+  onSaved,
   patientId,
   patientName,
   patientPhone,
@@ -260,6 +262,7 @@ function PrescriptionModalForm({
       showUnconfirmedSave();
       return;
     }
+    onSaved?.();
     setDraftPreviewOpen(false);
     // Closing changes the print intent, not the server's completed save.
     const href = `/print/prescription/${patientId}?rx=${prescriptionId}`;

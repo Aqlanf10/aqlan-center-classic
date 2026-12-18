@@ -31,6 +31,31 @@ describe("تطبيع الاسم العربي", () => {
 });
 
 describe("كشف تكرار المرضى", () => {
+  it.each([
+    ["٧٠٠٠٠٠٠٤٢", "967700000042"],
+    ["+٩٦٧ 7۰۰ 000 ٠٤٢", "0700000042"],
+    ["700000042", "۹۶۷۷۰۰۰۰۰۰۴۲"],
+    ["١٢۳٤", "1234"],
+  ])("يقارن الجوال البديل دون تغيير الصيغة المعروضة (%s)", (altPhone, phone) => {
+    const stored = patient({ phone });
+    const matches = findDuplicates(
+      { fullName: "اسم مختلف", phone: null, altPhone, birthYear: null },
+      [stored],
+    );
+    expect(matches).toEqual([{ patient: stored, reason: "phone", score: 90 }]);
+    expect(stored.phone).toBe(phone);
+  });
+
+  it.each([["٧٠٠٠٠٠٠٤٣", "967700000042"], ["١٢٣٤", "991234"], ["۱234", "234"]])(
+    "لا يطابق رقمًا مختلفًا أو ذيل رقم قصير (%s)",
+    (phone, altPhone) => {
+      expect(findDuplicates(
+        { fullName: "اسم مختلف", phone, altPhone: null, birthYear: null },
+        [patient({ phone: null, altPhone })],
+      )).toEqual([]);
+    },
+  );
+
   it("الهاتف أقوى دليل فيتصدّر", () => {
     const [match] = findDuplicates(
       { fullName: "اسم مختلف تمامًا", phone: "967771234567", altPhone: null, birthYear: null },

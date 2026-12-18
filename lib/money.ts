@@ -106,23 +106,33 @@ export function requireCurrency(
  * تخزين صفر بصمت.
  */
 export function parseAmount(input: string, currency: Currency): number | null {
-  const western = String(input)
+  const western = String(input).trim()
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[٫،]/g, ".")
-    .replace(/[,\s_]/g, "")
-    .trim();
-  if (!western || !/^\d*\.?\d*$/.test(western) || western === ".") return null;
-  const value = Number(western);
-  if (!Number.isFinite(value) || value < 0) return null;
-  const minor = Math.round(value * MINOR_UNITS[currency]);
-  return Number.isSafeInteger(minor) ? minor : null;
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٫،]/g, ".");
+  const [integer, fraction = "", extra] = western.split(".", 3);
+  if (extra !== undefined || (!integer && !fraction) || !/^\d*$/.test(fraction)) return null;
+  // Check complete, consistent thousands groups before removing separators.
+  if (!/^\d*$/.test(integer) && !/^\d{1,3}([,٬_ \u00a0\u202f])\d{3}(?:\1\d{3})*$/.test(integer)) return null;
+  if (!isCurrency(currency)) return null;
+  const places = MINOR_UNITS[currency] === 1 ? 0 : 2;
+  const whole = integer.replace(/\D/g, "") || "0";
+  // Round from the first discarded decimal digit, without a floating-point major amount.
+  const minor = Number(whole + fraction.slice(0, places).padEnd(places, "0"));
+  const rounded = minor + (fraction.charAt(places) >= "5" ? 1 : 0);
+  return Number.isSafeInteger(rounded) ? rounded : null;
+}
+
+function fixedCents(minor: number): string {
+  const digits = String(Math.abs(minor)).padStart(3, "0");
+  return (minor < 0 ? "-" : "") + digits.slice(0, -2) + "." + digits.slice(-2);
 }
 
 /** يعيد العدد الصحيح إلى صورته المقروءة. */
 export function formatAmount(minor: number, currency: Currency): string {
   const units = MINOR_UNITS[currency];
-  const value = minor / units;
-  const fixed = units === 1 ? Math.round(value).toString() : value.toFixed(2);
+  const fixed = units === 1 ? Math.round(minor).toString()
+    : Number.isSafeInteger(minor) ? fixedCents(minor) : (minor / units).toFixed(2);
   const [whole, fraction] = fixed.split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return fraction ? `${grouped}.${fraction}` : grouped;
@@ -139,6 +149,7 @@ export function formatAmount(minor: number, currency: Currency): string {
 export function toInputAmount(minor: number, currency: Currency): string {
   const units = MINOR_UNITS[currency];
   if (units === 1) return String(minor);
+  if (Number.isSafeInteger(minor)) return fixedCents(minor).replace(/\.?0+$/, "");
   const whole = Math.trunc(minor / units);
   const cents = minor % units;
   if (cents === 0) return String(whole);

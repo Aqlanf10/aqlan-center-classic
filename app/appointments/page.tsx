@@ -987,7 +987,7 @@ export default function AppointmentsPage() {
                             )
                           }
                         />
-                        {item.status === "booked" && <ConfirmationButton item={item} />}
+                        <ConfirmationButton item={item} />
                       </>
                     ) : null}
 
@@ -1353,6 +1353,7 @@ function LabReadinessReasons({ item }: { item: Appointment }) {
 }
 
 function ConfirmationButton({ item }: { item: Appointment }) {
+  if (item.status !== "booked") return null;
   const number = toWhatsAppNumber(item.patientPhone);
   if (!number) return null;
   const text = bookingConfirmationText(item);

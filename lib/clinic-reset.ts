@@ -49,6 +49,7 @@ export const RESET_WIPE_TABLES = [
   "ortho_assessment_revisions",
   "ortho_cases",
   "tooth_conditions",
+  "radiology_requests",
   "prescriptions",
   // (CASE-MODEL-1) قائمة المشاكل والحالات التخصصية واعتماديات البنود — تُمسح مع مرضاها
   "patient_problems",

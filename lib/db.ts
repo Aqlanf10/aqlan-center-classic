@@ -10,6 +10,8 @@ import { STUDIO_NUMBERING_HANDOFF_SQL } from "./studio-numbering-handoff-schema"
 import { SUPPLIER_ADVANCES_AND_OPENING_IMPORT_SQL } from "./supplier-advances-and-opening-import-schema";
 import { OWNER_SETUP_TOKENS_SQL } from "./owner-setup-schema";
 import { HR_PERSON_IDENTITY_AND_LIFECYCLE_SQL } from "./hr-person-identity-lifecycle-schema";
+import { PRESCRIPTION_DOCTOR_SNAPSHOT_SQL } from "./clinical-issuance-schema";
+import { RADIOLOGY_REQUESTS_SQL } from "./clinical-issuance-schema";
 import { LAB_OPERATIONS_CUSTODY_AND_AGREEMENTS_SQL } from "./lab-operations-custody-schema";
 import { SUPPLIER_PARTIAL_RETURNS_SQL } from "./supplier-partial-returns-schema";
 import { LAB_DISPATCH_AND_UNITS_SQL } from "./lab-dispatch-and-units-schema";
@@ -2275,6 +2277,8 @@ export function ensureSchema(): Promise<void> {
       await applyRuntimeMigrationFiles(getPool(), [{ version: "0067", name: "patient_appointment_history_index", filename: "0067_patient_appointment_history_index.sql", sql: PATIENT_APPOINTMENT_HISTORY_SQL, checksum: checksumOf(PATIENT_APPOINTMENT_HISTORY_SQL) }]);
       await applyRuntimeMigrationFiles(getPool(), [{ version: "0107", name: "hr_person_identity_and_lifecycle", filename: "0107_hr_person_identity_and_lifecycle.sql", sql: HR_PERSON_IDENTITY_AND_LIFECYCLE_SQL, checksum: checksumOf(HR_PERSON_IDENTITY_AND_LIFECYCLE_SQL) }]);
       await applyRuntimeMigrationFiles(getPool(), [{ version: "0108", name: "lab_operations_custody_and_agreements", filename: "0108_lab_operations_custody_and_agreements.sql", sql: LAB_OPERATIONS_CUSTODY_AND_AGREEMENTS_SQL, checksum: checksumOf(LAB_OPERATIONS_CUSTODY_AND_AGREEMENTS_SQL) }]);
+      await applyRuntimeMigrationFiles(getPool(), [{ version: "0109", name: "prescription_doctor_snapshot", filename: "0109_prescription_doctor_snapshot.sql", sql: PRESCRIPTION_DOCTOR_SNAPSHOT_SQL, checksum: checksumOf(PRESCRIPTION_DOCTOR_SNAPSHOT_SQL) }]);
+      await applyRuntimeMigrationFiles(getPool(), [{ version: "0110", name: "radiology_requests", filename: "0110_radiology_requests.sql", sql: RADIOLOGY_REQUESTS_SQL, checksum: checksumOf(RADIOLOGY_REQUESTS_SQL) }]);
 
 
 
@@ -3529,7 +3533,7 @@ import {
 } from "./appointment-lifecycle";
 
 import { ageFromBirthDate, ageFromBirthYear, type Gender, type Patient, type PatientInput } from "./patient";
-import { findDuplicates, nameTokens, type CandidatePatient, type DuplicateMatch } from "./duplicates";
+import { duplicatePhones, findDuplicates, nameTokens, type CandidatePatient, type DuplicateMatch } from "./duplicates";
 
 /** ما يكفي لقائمة بحث: الحقول الثقيلة لا تُحمَّل لعشرين نتيجة لن تُقرأ. */
 export interface PatientSummary {
@@ -4107,42 +4111,7 @@ export async function duplicateCandidates(input: {
   fullName: string; phone: string | null; altPhone: string | null;
 }, client?: Pick<DbClient, "query">): Promise<CandidatePatient[]> {
   if (!client) await ensureSchema();
-  const phones = [
-    ...phoneLookupForms(input.phone),
-    ...phoneLookupForms(input.altPhone),
-  ];
-  /*
-   * **كل** كلمات الاسم لا أولاها.
-   *
-   * الأولى وحدها كانت تفوّت أشيع حالتين: «عبدالله محمد» ملتصقةً لا تطابق «عبد الله
-   * محمد» مفصولةً، والاسم المختصر يبدأ بكلمة أخرى. والبحث بكل الكلمات يجد السجل من
-   * أي كلمة مشتركة، ثم يفصل المنطقُ العربي في `lib/duplicates` أهو نفس الشخص.
-   */
-  const words = input.fullName.trim().split(/\s+/).filter((w) => w.length > 1).slice(0, 6);
-  // (PAT-1) مطبَّعةً كالبحث: «احمد» يجلب «أحمد» مرشّحًا، و«فاطمه» تجلب «فاطمة».
-  // (LIKE ANY لا يقبل ESCAPE مخصّصًا — فالهروب بالشرطة المائلة الافتراضية.)
-  const patterns = words.map((word) => `%${normalizeSearchText(word).replace(/[\\%_]/g, (char) => `\\${char}`)}%`);
-
-  const { rows } = await (client ?? getPool()).query<{
-    id: number; patient_number: string; full_name: string;
-    phone: string | null; alt_phone: string | null; birth_year: number | null;
-  }>(
-    `SELECT id, patient_number, full_name, phone, alt_phone, birth_year
-       FROM patients
-      WHERE ($1::text[] <> '{}' AND (phone = ANY($1::text[]) OR alt_phone = ANY($1::text[])))
-         OR ($2::text[] <> '{}' AND ${normalizedSql("full_name")} LIKE ANY($2::text[]))
-      ORDER BY id DESC
-      LIMIT 60`,
-    [phones, patterns],
-  );
-  return rows.map((row) => ({
-    id: row.id,
-    patientNumber: row.patient_number,
-    fullName: row.full_name,
-    phone: row.phone,
-    altPhone: row.alt_phone,
-    birthYear: row.birth_year,
-  }));
+  return duplicateCandidatesWith(client ?? getPool(), input);
 }
 
 /** Same candidates over a caller-owned client (canonical create: inside its admitted
@@ -4150,10 +4119,7 @@ export async function duplicateCandidates(input: {
 export async function duplicateCandidatesWith(q: Pick<DbClient, "query">, input: {
   fullName: string; phone: string | null; altPhone: string | null;
 }): Promise<CandidatePatient[]> {
-  const phones = [
-    ...phoneLookupForms(input.phone),
-    ...phoneLookupForms(input.altPhone),
-  ];
+  const phones = duplicatePhones(input).flatMap(phoneLookupForms);
   /*
    * **كل** كلمات الاسم لا أولاها.
    *
@@ -4172,7 +4138,10 @@ export async function duplicateCandidatesWith(q: Pick<DbClient, "query">, input:
   }>(
     `SELECT id, patient_number, full_name, phone, alt_phone, birth_year
        FROM patients
-      WHERE ($1::text[] <> '{}' AND (phone = ANY($1::text[]) OR alt_phone = ANY($1::text[])))
+      WHERE ($1::text[] <> '{}' AND (
+             translate(${normalizedSql("phone")}, ' ()+-', '') = ANY($1::text[])
+          OR translate(${normalizedSql("alt_phone")}, ' ()+-', '') = ANY($1::text[])
+         ))
          OR ($2::text[] <> '{}' AND ${normalizedSql("full_name")} LIKE ANY($2::text[]))
       ORDER BY id DESC
       LIMIT 60`,
@@ -30874,6 +30843,12 @@ const toPrescription = (row: PrescriptionRow): PrescriptionRecord => ({
 const PRESCRIPTION_COLUMNS = `id, patient_id, visit_id, diagnosis, notes, instructions_lang,
        items, status, void_reason, voided_by, voided_at, created_by, doctor_party_id, created_at`;
 
+const INSERT_PRESCRIPTION = `INSERT INTO prescriptions
+       (patient_id, visit_id, diagnosis, notes, instructions_lang, items, created_by, doctor_party_id, prescribing_doctor_name)
+     VALUES ($1, $2::int, $3, $4, $5, $6::jsonb, $7, $8::int,
+       (SELECT NULLIF(btrim(name), '') FROM parties WHERE id = $8::int AND kind = 'doctor'))
+     RETURNING ${PRESCRIPTION_COLUMNS}`;
+
 /**
  * يحفظ الوصفة كوثيقة — مجمّدة لحظة إصدارها.
  *
@@ -30887,10 +30862,7 @@ export async function savePrescription(
 ): Promise<PrescriptionRecord> {
   await ensureSchema();
   const { rows } = await getPool().query<PrescriptionRow>(
-    `INSERT INTO prescriptions
-       (patient_id, visit_id, diagnosis, notes, instructions_lang, items, created_by, doctor_party_id)
-     VALUES ($1, $2::int, $3, $4, $5, $6::jsonb, $7, $8::int)
-     RETURNING ${PRESCRIPTION_COLUMNS}`,
+    INSERT_PRESCRIPTION,
     [draft.patientId, draft.visitId, draft.diagnosis, draft.notes,
       draft.instructionsLang, JSON.stringify(draft.items), actor,
       Number.isInteger(doctorPartyId) && (doctorPartyId as number) > 0 ? doctorPartyId : null],
@@ -30913,10 +30885,7 @@ export async function savePrescriptionOn(
   doctorPartyId: number,
 ): Promise<PrescriptionRecord> {
   const { rows } = await client.query<PrescriptionRow>(
-    `INSERT INTO prescriptions
-       (patient_id, visit_id, diagnosis, notes, instructions_lang, items, created_by, doctor_party_id)
-     VALUES ($1, $2::int, $3, $4, $5, $6::jsonb, $7, $8::int)
-     RETURNING ${PRESCRIPTION_COLUMNS}`,
+    INSERT_PRESCRIPTION,
     [draft.patientId, draft.visitId, draft.diagnosis, draft.notes,
       draft.instructionsLang, JSON.stringify(draft.items), actor, doctorPartyId],
   );

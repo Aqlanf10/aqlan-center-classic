@@ -369,6 +369,21 @@ describe("prescription context request lifetimes", () => {
 });
 
 describe("optional PrescriptionModal context status", () => {
+  it.each([201, 500])("refreshes history only after a confirmed save (HTTP %i)", async (status) => {
+    const onSaved = vi.fn();
+    const props = { isOpen: true, onClose: vi.fn(), patientId, patientName: "Synthetic patient", onSaved };
+    click(button(renderModal(props), "إضافة دواء جديد"));
+    change(find(renderModal(props), (node) => node.props.placeholder === "Drug name (e.g. Augmentin / Brufen)"), "SyntheticRx");
+    const save = deferred<ReadResponse>();
+    fetchMock.mockReturnValueOnce(save.promise);
+    click(button(renderModal(props), "طباعة الروشتة (A5)"));
+    expect(onSaved).not.toHaveBeenCalled();
+    save.resolve(response(status, status === 201 ? { id: 94002 } : {}));
+    await tick();
+    expect(onSaved).toHaveBeenCalledTimes(status === 201 ? 1 : 0);
+    expect(openMock).toHaveBeenCalledTimes(status === 201 ? 1 : 0);
+  });
+
   it("preserves existing caller behavior when status is not provided", () => {
     const props = { isOpen: true, onClose: vi.fn(), patientId, patientName: "Synthetic patient", medicalAlert: "Known alert", patientPhone: "777100099" };
     const display = text(renderModal(props));

@@ -26,6 +26,7 @@ import { LegacyHistory } from "@/components/LegacyHistory";
 import { ClinicalVisit } from "@/components/ClinicalVisit";
 import { PatientPlans } from "@/components/PatientPlans";
 import { DentalChart } from "@/components/DentalChart";
+import { RadiologyRequests } from "@/components/RadiologyRequests";
 import { PatientDocuments } from "@/components/PatientDocuments";
 import { PatientOrtho } from "@/components/PatientOrtho";
 import { PatientCeph } from "@/components/PatientCeph";
@@ -1160,6 +1161,7 @@ function PatientFileWorkspace({ id, initialSearch, checkoutVisitRequest }: {
       <PrescriptionModal
         isOpen={showRxModal}
         onClose={() => setShowRxModal(false)}
+        onSaved={prescriptionHistory.refresh}
         patientId={patient.id}
         patientName={patient.fullName}
         patientPhone={patient.phone}
@@ -1539,6 +1541,7 @@ function PatientFileWorkspace({ id, initialSearch, checkoutVisitRequest }: {
                 </span>
               ) : null}
             </div>
+            {canViewPrescriptionHistory && <RadiologyRequests key={patient.id} patientId={patient.id} />}
             <PatientDocuments
               patientId={patient.id}
               patientName={patient.fullName}
