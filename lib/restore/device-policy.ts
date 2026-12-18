@@ -1,4 +1,5 @@
 import path from "node:path";
+import { readTrustedDeviceArchiveKeys } from "./device-archive-trust";
 import { databaseProjectScope } from "../database-scope";
 import { resolveBackupDirectory } from "../backupVolume";
 import { restoreClientConfigFor, type RestoreClientTls } from "./client-config";
@@ -20,8 +21,12 @@ export function deviceRestoreConfig(env: Env = process.env) {
   } else if (classification !== "test") return null;
   const digest = env.DEVICE_RESTORE_TRUSTED_SHA256 ?? "";
   const bytes = Number(env.DEVICE_RESTORE_TRUSTED_BYTES);
-  if (!/^[a-f0-9]{64}$/.test(digest) || !Number.isSafeInteger(bytes) ||
-      bytes <= 0 || bytes > DEVICE_RESTORE_MAX_BYTES || env.DEVICE_RESTORE_PRIVATE_TARGET !== "true") return null;
+  const hasLegacyPin = env.DEVICE_RESTORE_TRUSTED_SHA256 !== undefined || env.DEVICE_RESTORE_TRUSTED_BYTES !== undefined;
+  const validLegacyPin = /^[a-f0-9]{64}$/.test(digest) && Number.isSafeInteger(bytes) &&
+    bytes > 0 && bytes <= DEVICE_RESTORE_MAX_BYTES;
+  const trustedKeys = readTrustedDeviceArchiveKeys(env.DEVICE_RESTORE_TRUSTED_SIGNING_KEYS);
+  if (!trustedKeys || (hasLegacyPin && !validLegacyPin) || (!validLegacyPin && !trustedKeys.size) ||
+      env.DEVICE_RESTORE_PRIVATE_TARGET !== "true") return null;
   try {
     const active = new URL(env.DATABASE_URL ?? "");
     const url = new URL(env.DEVICE_RESTORE_DATABASE_URL ?? "");
@@ -49,7 +54,7 @@ export function deviceRestoreConfig(env: Env = process.env) {
     const overlaps = (p: string) => root === p || root.startsWith(p + path.sep) || p.startsWith(root + path.sep);
     if (overlaps(path.resolve(documents)) || overlaps(path.join(process.cwd(), "public")) ||
         (backup && (root === path.resolve(backup) || overlaps(resolveBackupDirectory(backup))))) return null;
-    return { root, bytes, digest, url: url.toString(), ...(tls ? { tls } : {}) };
+    return { root, bytes: validLegacyPin ? bytes : 0, digest, trustedKeys, url: url.toString(), ...(tls ? { tls } : {}) };
   } catch {
     return null;
   }

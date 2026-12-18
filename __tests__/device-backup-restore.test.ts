@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { chmod, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -7,6 +7,21 @@ import { gzipSync } from "node:zlib";
 import { DEVICE_RESTORE_CHUNK_BYTES, deviceRestoreConfig } from "../lib/restore/device-policy";
 import { cancelDeviceRestoreUpload, deviceRestoreStatus, runDeviceRestore, sendDeviceRestoreChunk, startDeviceRestore } from "../lib/restore/device";
 import { readTarGzEntries } from "../lib/restore/archive";
+
+const pg = vi.hoisted(() => ({ connect: vi.fn(), query: vi.fn(), end: vi.fn() }));
+vi.mock("pg", async (importOriginal) => ({
+  ...await importOriginal<typeof import("pg")>(),
+  Client: class {
+    connect = pg.connect;
+    query = pg.query;
+    end = pg.end;
+  },
+}));
+beforeEach(() => {
+  pg.connect.mockReset().mockResolvedValue(undefined);
+  pg.query.mockReset().mockResolvedValue({ rows: [{ occupied: false, elevated: false, canBuildSchema: true }] });
+  pg.end.mockReset().mockResolvedValue(undefined);
+});
 
 const user = 27;
 const sample = Buffer.from("synthetic archive bytes");
@@ -48,6 +63,53 @@ it("rejects a shared directory", async () => {
   const config = await fixture();
   await chmod(config.root, 0o755);
   await expect(deviceRestoreStatus(config, user)).rejects.toMatchObject({ status: 503 });
+});
+
+it.each([
+  [{ occupied: true, elevated: false, canBuildSchema: true }, "قاعدة الاستعادة المعزولة ليست فارغة"],
+  [{ occupied: false, elevated: true, canBuildSchema: true }, "حساب الاستعادة غير محدود الصلاحيات"],
+  [{ occupied: false, elevated: false, canBuildSchema: false }, "حساب الاستعادة لا يستطيع إنشاء مخطط البرنامج"],
+] as const)("checks target readiness before creating any upload state", async (target, message) => {
+  const config = await fixture();
+  pg.query.mockResolvedValue({ rows: [target] });
+  await expect(startDeviceRestore(config, user, config.bytes))
+    .rejects.toMatchObject({ status: 409, message: expect.stringContaining(message) });
+  expect(pg.end).toHaveBeenCalledOnce();
+  await expect(deviceRestoreStatus(config, user)).resolves.toEqual({ phase: "idle" });
+  await expect(stat(path.join(config.root, "incoming.tar.gz"))).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+it("returns a safe retryable message if readiness cannot be checked", async () => {
+  const config = await fixture();
+  pg.connect.mockRejectedValue(new Error("diagnostic details"));
+  await expect(startDeviceRestore(config, user, config.bytes))
+    .rejects.toMatchObject({ status: 503, message: expect.not.stringContaining("diagnostic details") });
+  expect(pg.query).not.toHaveBeenCalled();
+  expect(pg.end).toHaveBeenCalledOnce();
+  await expect(deviceRestoreStatus(config, user)).resolves.toEqual({ phase: "idle" });
+  pg.connect.mockResolvedValue(undefined);
+  await expect(startDeviceRestore(config, user, config.bytes)).resolves.toMatchObject({ phase: "uploading", received: 0 });
+});
+
+it("blocks upload creation if the readiness result is missing", async () => {
+  const config = await fixture();
+  pg.query.mockResolvedValue({ rows: [] });
+  await expect(startDeviceRestore(config, user, config.bytes)).rejects.toMatchObject({ status: 503 });
+  await expect(deviceRestoreStatus(config, user)).resolves.toEqual({ phase: "idle" });
+});
+
+it("rechecks target after upload and before attempting import", async () => {
+  const config = await fixture();
+  const first = await startDeviceRestore(config, user, config.bytes);
+  await sendDeviceRestoreChunk(config, user, first.id!, 0, sample);
+  pg.query.mockResolvedValue({ rows: [{ occupied: true, elevated: false, canBuildSchema: true }] });
+  const proveOwner = vi.fn();
+  await expect(runDeviceRestore(config, user, first.id!, proveOwner)).resolves.toMatchObject({
+    phase: "failed", reason: expect.stringContaining("قاعدة الاستعادة المعزولة ليست فارغة"),
+  });
+  expect(proveOwner).toHaveBeenCalledOnce();
+  expect(pg.query).toHaveBeenCalledTimes(2);
+  await expect(stat(path.join(config.root, `documents-${first.id}`))).rejects.toMatchObject({ code: "ENOENT" });
 });
 
 it("resumes only the same owner's upload and cancels just the temporary input", async () => {
