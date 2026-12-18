@@ -94,6 +94,7 @@ const pageRows = `
 /print/plan/[id]|money handling; plan ID|treatment plan
 /print/post-op/[id]|patient access|postoperative instructions
 /print/prescription/[id]|administrator or doctor and patient access|prescription
+/print/radiology/[id]|legacy administrator or doctor with access to the order patient|patient name and file number, requested study, radiology center, issue date and prescribing doctor snapshot
 /print/receipt/[id]|payments.view and print-own or print-all in patient scope, or protected owner; legacy explicit receipt grant; reception limited to own receipts|receipt amount, currency and provenance
 /print/referral/[id]|administrator or doctor and patient access|referral document
 /print/report|report-specific role and finance access|selected report fields
@@ -154,6 +155,14 @@ const publicData = {
 };
 export function externalContract(route, method, access) {
   const key = method + ' ' + route;
+  if (route==='/api/patients/[id]/radiology' && Array.isArray(access) && ['GET','POST'].includes(method)) {
+    const guard = 'legacy administrator or doctor, active account, and canAccessPatient';
+    return {
+      guard: method==='POST' ? guard + '; linked issuing clinician required' : guard,
+      scope: 'selected patient; canonical staff envelopes are not admitted',
+      data: method==='POST' ? 'issued radiology order or idempotent replay' : 'patient radiology orders, issuance eligibility, and issuing account scope when eligible',
+    };
+  }
   if (manifests.has(route)) return {guard:'public proxy exemption; manifest GET',scope:'public branding',data:'installation metadata, name, icons and start URL'};
   if (access==='shared-media') return {guard:'staff session with conversation visibility or signed patient portal session',scope:'authorized message attachment and conversation',data:route.includes('/voice/')?'voice attachment bytes':'file attachment bytes'};
   if (access==='canonical') {

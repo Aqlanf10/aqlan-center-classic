@@ -7,7 +7,7 @@
   "readiness": "NOT_READY",
   "readinessMeaning": "Source inventory only; no full marker-bearing clinic journey or cutover decision exists. Presence of new symbols never promotes readiness.",
   "scope": "All explicit app route HTTP exports and matrix entries; all page/layout entries in JS, JSX, TS and TSX. Unsupported entry filenames are reported as unknown source issues. Rows and lexical references do not prove semantic workflow coverage. Framework implicit HEAD/OPTIONS and static assets are not independent workflows. AI/Dot listed for coverage only, excluded from implementation.",
-  "sourceDigest": "9671997b71d3486fad3620bbc5b1bfb9fa075a82236396b6026c9a80e816a6d3",
+  "sourceDigest": "e10a86bb792761d15856687cd41ee30336623a675c52a736d739e970f2c0b831",
   "runtimeActions": [
     "staff.view",
     "staff.permissions.edit",
@@ -117,7 +117,7 @@
     "staff.accounts.create"
   ],
   "summary": {
-    "routeMethods": 477,
+    "routeMethods": 479,
     "routeClassifications": {
       "canonical-ready": 0,
       "canonical-staff-administration": 3,
@@ -129,22 +129,23 @@
       "staff-canonical-done": 385,
       "staff-entry": 5,
       "staff-excluded": 16,
+      "staff-legacy-held": 2,
       "staff-owner-only": 36,
       "staff-self": 2,
       "unknown": 0,
       "webhook": 4
     },
-    "pages": 101,
+    "pages": 102,
     "pageClassifications": {
       "canonical-ready": 0,
       "patient-portal": 1,
-      "private-print": 25,
+      "private-print": 26,
       "public-page": 3,
       "staff-entry": 2,
       "staff-page": 70,
       "unknown": 0
     },
-    "legacyReferenceFiles": 286,
+    "legacyReferenceFiles": 288,
     "canonicalDirectReferences": 0
   },
   "sourceEntries": [
@@ -327,6 +328,7 @@
     "app/api/patients/[id]/plans/route.ts",
     "app/api/patients/[id]/prescriptions/route.ts",
     "app/api/patients/[id]/problems/route.ts",
+    "app/api/patients/[id]/radiology/route.ts",
     "app/api/patients/[id]/referrals/route.ts",
     "app/api/patients/[id]/responsibility/route.ts",
     "app/api/patients/[id]/return-booking-context/route.ts",
@@ -520,6 +522,7 @@
     "app/print/plan/[id]/page.tsx",
     "app/print/post-op/[id]/page.tsx",
     "app/print/prescription/[id]/page.tsx",
+    "app/print/radiology/[id]/page.tsx",
     "app/print/receipt/[id]/page.tsx",
     "app/print/referral/[id]/page.tsx",
     "app/print/report/page.tsx",
@@ -1144,7 +1147,7 @@
         },
         {
           "symbol": "requireSession",
-          "line": 161
+          "line": 165
         }
       ]
     },
@@ -1280,15 +1283,15 @@
         },
         {
           "symbol": "requireSession",
-          "line": 39
+          "line": 40
         },
         {
           "symbol": "requireSession",
-          "line": 49
+          "line": 50
         },
         {
           "symbol": "requireSession",
-          "line": 177
+          "line": 179
         }
       ]
     },
@@ -3105,6 +3108,27 @@
       ]
     },
     {
+      "file": "app/api/patients/[id]/radiology/route.ts",
+      "evidence": [
+        {
+          "symbol": "requireSession",
+          "line": 9
+        },
+        {
+          "symbol": "requireSession",
+          "line": 22
+        },
+        {
+          "symbol": "findUserByUsername",
+          "line": 6
+        },
+        {
+          "symbol": "findUserByUsername",
+          "line": 26
+        }
+      ]
+    },
+    {
       "file": "app/api/patients/[id]/referrals/route.ts",
       "evidence": [
         {
@@ -3623,11 +3647,11 @@
       "evidence": [
         {
           "symbol": "requireSession",
-          "line": 11
+          "line": 12
         },
         {
           "symbol": "requireSession",
-          "line": 25
+          "line": 26
         }
       ]
     },
@@ -5056,6 +5080,19 @@
         {
           "symbol": "requireSession",
           "line": 64
+        }
+      ]
+    },
+    {
+      "file": "app/print/radiology/[id]/page.tsx",
+      "evidence": [
+        {
+          "symbol": "requireSession",
+          "line": 8
+        },
+        {
+          "symbol": "requireSession",
+          "line": 17
         }
       ]
     },
@@ -7552,7 +7589,7 @@
         },
         {
           "symbol": "requireSession",
-          "line": 161
+          "line": 165
         }
       ]
     },
@@ -8449,15 +8486,15 @@
         },
         {
           "symbol": "requireSession",
-          "line": 39
+          "line": 40
         },
         {
           "symbol": "requireSession",
-          "line": 49
+          "line": 50
         },
         {
           "symbol": "requireSession",
-          "line": 177
+          "line": 179
         }
       ]
     },
@@ -8495,15 +8532,15 @@
         },
         {
           "symbol": "requireSession",
-          "line": 39
+          "line": 40
         },
         {
           "symbol": "requireSession",
-          "line": 49
+          "line": 50
         },
         {
           "symbol": "requireSession",
-          "line": 177
+          "line": 179
         }
       ]
     },
@@ -18141,6 +18178,74 @@
       "directHelperEvidence": []
     },
     {
+      "route": "/api/patients/[id]/radiology",
+      "method": "GET",
+      "file": "app/api/patients/[id]/radiology/route.ts",
+      "httpAccess": [
+        "admin",
+        "doctor"
+      ],
+      "classification": "staff-legacy-held",
+      "workflow": "patient-clinical",
+      "guard": "legacy administrator or doctor, active account, and canAccessPatient",
+      "scope": "selected patient; canonical staff envelopes are not admitted",
+      "data": "patient radiology orders, issuance eligibility, and issuing account scope when eligible",
+      "boundary": "read",
+      "reason": "legacy administrator or doctor, active account, and canAccessPatient",
+      "directHelperEvidence": [
+        {
+          "symbol": "requireSession",
+          "line": 9
+        },
+        {
+          "symbol": "requireSession",
+          "line": 22
+        },
+        {
+          "symbol": "findUserByUsername",
+          "line": 6
+        },
+        {
+          "symbol": "findUserByUsername",
+          "line": 26
+        }
+      ]
+    },
+    {
+      "route": "/api/patients/[id]/radiology",
+      "method": "POST",
+      "file": "app/api/patients/[id]/radiology/route.ts",
+      "httpAccess": [
+        "admin",
+        "doctor"
+      ],
+      "classification": "staff-legacy-held",
+      "workflow": "patient-clinical",
+      "guard": "legacy administrator or doctor, active account, and canAccessPatient; linked issuing clinician required",
+      "scope": "selected patient; canonical staff envelopes are not admitted",
+      "data": "issued radiology order or idempotent replay",
+      "boundary": "command or external effect",
+      "reason": "legacy administrator or doctor, active account, and canAccessPatient; linked issuing clinician required",
+      "directHelperEvidence": [
+        {
+          "symbol": "requireSession",
+          "line": 9
+        },
+        {
+          "symbol": "requireSession",
+          "line": 22
+        },
+        {
+          "symbol": "findUserByUsername",
+          "line": 6
+        },
+        {
+          "symbol": "findUserByUsername",
+          "line": 26
+        }
+      ]
+    },
+    {
       "route": "/api/patients/[id]/referrals",
       "method": "GET",
       "file": "app/api/patients/[id]/referrals/route.ts",
@@ -20436,11 +20541,11 @@
       "directHelperEvidence": [
         {
           "symbol": "requireSession",
-          "line": 11
+          "line": 12
         },
         {
           "symbol": "requireSession",
-          "line": 25
+          "line": 26
         }
       ]
     },
@@ -27271,6 +27376,37 @@
         {
           "symbol": "requireSession",
           "line": 64
+        }
+      ]
+    },
+    {
+      "route": "/print/radiology/[id]",
+      "file": "app/print/radiology/[id]/page.tsx",
+      "classification": "private-print",
+      "workflow": "other-review-required",
+      "guard": {
+        "proxy": "staff page admission",
+        "layouts": [
+          "app/layout.tsx",
+          "app/print/layout.tsx"
+        ],
+        "pageChecks": [
+          "selectRequestStaffEnvelope",
+          "requireSession",
+          "canAccessPatient"
+        ]
+      },
+      "scope": "legacy administrator or doctor with access to the order patient",
+      "data": "patient name and file number, requested study, radiology center, issue date and prescribing doctor snapshot",
+      "reason": "Presentation classification only; the handler and its record scope govern the data.",
+      "directHelperEvidence": [
+        {
+          "symbol": "requireSession",
+          "line": 8
+        },
+        {
+          "symbol": "requireSession",
+          "line": 17
         }
       ]
     },
