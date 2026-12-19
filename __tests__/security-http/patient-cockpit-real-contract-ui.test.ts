@@ -56,10 +56,16 @@ async function storedState(patientId: number) {
   )).rows;
 }
 
-function waitForGet(page: Page, path: string) {
-  return page.waitForResponse((response) => response.request().method() === "GET"
-    && new URL(response.url()).origin === baseUrl
-    && `${new URL(response.url()).pathname}${new URL(response.url()).search}` === path);
+async function waitForGet(page: Page, path: string) {
+  // A cockpit refresh can abort an earlier GET after its headers arrive.
+  // Inspect the first completed response, including non-200 or malformed data.
+  const request = await page.waitForEvent("requestfinished", (candidate) => {
+    const url = new URL(candidate.url());
+    return candidate.method() === "GET" && url.origin === baseUrl && url.pathname + url.search === path;
+  });
+  const response = await request.response();
+  if (!response) throw new Error("Completed cockpit GET has no response");
+  return response;
 }
 
 describe("actual visit API contract reaches the cockpit", () => {
