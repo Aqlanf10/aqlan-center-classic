@@ -12,6 +12,7 @@
     "backup": "node scripts/backup.mjs",
     "backup:full": "node --import tsx scripts/backup-full.mts",
     "build": "node scripts/build-next.mjs",
+    "ci:fast": "vitest run __tests__/dependency-resolution-repair.test.ts __tests__/reviewed-dependency-overrides.test.mjs __tests__/classic-migration-lineage-contract.test.ts __tests__/unified-print-presentation.test.tsx __tests__/environment-parity.test.ts scripts/audits/m2-route-capability-map.test.mjs scripts/audits/staff-cutover-readiness.test.mjs",
     "ci:audit": "node --import tsx scripts/ci-audit.mjs",
     "ci:scan:body": "node scripts/scan-raw-body-parsers.mjs",
     "scan:money": "node --import tsx scripts/scan-money-aggregation.mjs",

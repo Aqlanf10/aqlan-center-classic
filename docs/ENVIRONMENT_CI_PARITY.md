@@ -168,22 +168,24 @@ See [direct-entry and owned-cleanup safety](OPERATIONAL_VERIFICATION_SAFETY.md).
 الخطوات — كل بوابة CI أساسية فاشلةٍ بذاتها، بترتيب CI نفسه:
 
 1. `verify:environment` (عقد البيئة)
-2. `typecheck`
-3. `lint`
-4. `scan:money` (منع الجمع الصامت بين العملات)
-5. `test` (وحدة)
-6. `test:postgres` (PostgreSQL 18 إلزامي)
-7. `schema:contract` — توليد عقد المخطط على PostgreSQL 18 وحفظ المرشّح خارج المستودع
-8. `schema:contract:verify` — مطابقة المرشّح بالملتزم؛ الانحراف يفشل البوابة
-9. `schema:ownership:verify` — توصيف المسارين على قواعد معزولة؛ لا adoption
-10. `verify:ci` (الرحلات التشغيلية)
-11. `db:baseline:manifest` — توليد المرشّح خارج المستودع
-12. `db:baseline:manifest:verify --fresh` — مطابقة بيان خط الأساس الملتزم
-13. `ci:audit`
-14. `ci:scan:body`
-15. `build`
-16. `build:preflight` — بناء أداة القراءة فقط مع أصولها وإشعارات التراخيص وفحص `--help` بلا اتصال
-17. `test:security-http` (خلف البناء)
+2. `ci:fast` (عقود التبعيات والهجرات والصلاحيات والطباعة وتطابق المحلي مع CI)
+3. `ci:audit`
+4. `ci:scan:body`
+5. `typecheck`
+6. `lint`
+7. `scan:money` (منع الجمع الصامت بين العملات)
+8. `test` (وحدة)
+9. `test:postgres` (PostgreSQL 18 إلزامي)
+10. `schema:contract` — توليد عقد المخطط على PostgreSQL 18 وحفظ المرشّح خارج المستودع
+11. `schema:contract:verify` — مطابقة المرشّح بالملتزم؛ الانحراف يفشل البوابة
+12. `schema:ownership:verify` — توصيف المسارين على قواعد معزولة؛ لا adoption
+13. `verify:ci` (الرحلات التشغيلية)
+14. `db:baseline:manifest` — توليد المرشّح خارج المستودع
+15. `db:baseline:manifest:verify --fresh` — مطابقة بيان خط الأساس الملتزم
+16. `build`
+17. `build:preflight` — بناء أداة القراءة فقط مع أصولها وإشعارات التراخيص وفحص `--help` بلا اتصال
+18. `test:security-http` (خلف البناء)
+19. `test:contract-print` (طباعة عقد الأقساط الاصطناعي)
 
 - **لا تخطيًّا صامتًا:** غياب قاعدة/Chromium فشلُ متطلباتٍ مُعلَّن السبب؛
   وسقوط خطوةٍ يوقف البوابة ويعلن المتبقي.
@@ -200,16 +202,17 @@ See [direct-entry and owned-cleanup safety](OPERATIONAL_VERIFICATION_SAFETY.md).
 |---|---|---|
 | `npm ci` + رفع npm إلى 11 | الفحص المسبق يتحقق من عقد npm | تجهيز بيئة |
 | `verify:environment` | ✓ خطوة 1 | **بوابة أساسية** |
-| `typecheck` / `lint` / `scan:money` / `test` / `test:postgres` | ✓ خطوات 2–6 | **بوابة أساسية** |
-| توليد عقد المخطط على PostgreSQL 18 | ✓ خطوة 7 (مع استعادة الملتزم) | **بوابة أساسية** (فشل ذاتي: فحص major والبناء والاستدلال) |
-| تحقق انحراف عقد المخطط (الملتزم مقابل الطازج) | ✓ خطوة 8 | **بوابة أمان أساسية** (`SCHEMA_CONTRACT_DRIFT`) — قبل استعادة الملتزم في الطرفين |
+| `ci:fast` | ✓ خطوة 2 | **بوابة أساسية مبكرة** |
+| `typecheck` / `lint` / `scan:money` / `test` / `test:postgres` | ✓ خطوات 5–9 | **بوابة أساسية** |
+| توليد عقد المخطط على PostgreSQL 18 | ✓ خطوة 10 (مع استعادة الملتزم) | **بوابة أساسية** (فشل ذاتي: فحص major والبناء والاستدلال) |
+| تحقق انحراف عقد المخطط (الملتزم مقابل الطازج) | ✓ خطوة 11 | **بوابة أمان أساسية** (`SCHEMA_CONTRACT_DRIFT`) — قبل استعادة الملتزم في الطرفين |
 | رفع أثر عقد المخطط | نسخة إلى مجلد أثرٍ مؤقت يُطبع مساره | أثر/مصدر CI-only |
-| `schema:ownership:verify` | ✓ خطوة 9 | **بوابة أساسية** (قواعد معزولة فقط) |
-| `verify:ci` (الرحلات) | ✓ خطوة 10 | **بوابة أساسية** |
-| توليد بيان خط الأساس المرشّح | ✓ خطوة 11 (إلى ملف مؤقت) | **بوابة أساسية** |
-| تحقق البيان الملتزم ضد الطازج | ✓ خطوة 12 | **بوابة أمان أساسية** |
+| `schema:ownership:verify` | ✓ خطوة 12 | **بوابة أساسية** (قواعد معزولة فقط) |
+| `verify:ci` (الرحلات) | ✓ خطوة 13 | **بوابة أساسية** |
+| توليد بيان خط الأساس المرشّح | ✓ خطوة 14 (إلى ملف مؤقت) | **بوابة أساسية** |
+| تحقق البيان الملتزم ضد الطازج | ✓ خطوة 15 | **بوابة أمان أساسية** |
 | رفع أثر البيان المرشّح | يبقى الملف المؤقت للفحص اليدوي | أثر/مصدر CI-only |
-| `ci:audit` / `ci:scan:body` / `build` / `build:preflight` / `test:security-http` | ✓ خطوات 13–17 | **بوابة أساسية** |
+| `ci:audit` / `ci:scan:body` / `build` / `build:preflight` / `test:security-http` / `test:contract-print` | ✓ خطوات 3–4 و16–19 | **بوابة أساسية** |
 | تثبيت Chromium | فحص مسبق (يتحقق من وجوده ويشرح تثبيته) | تجهيز بيئة CI-only |
 | رفع لقطات إعدادات الواجهة | — | أثر CI-only (`if: always()`) |
 
