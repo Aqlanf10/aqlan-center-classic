@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser, type Page, type Request } from "playwright";
 import { Client } from "pg";
 import { mkdir, writeFile } from "node:fs/promises";
 import { formatMoney, type Currency } from "../../lib/money";
@@ -143,9 +143,9 @@ describe("invoice selected-service currency transitions", () => {
 
   it("keeps missing USD blocked through rapid changes and a late real SAR preview", async () => {
     const { context, page, patientId } = await open();
-    let release!: () => void, sawHeld!: () => void, finished!: () => void;
+    let release!: () => void, sawHeld!: (request: Request) => void, finished!: () => void;
     const released = new Promise<void>(resolve => { release = resolve; });
-    const held = new Promise<void>(resolve => { sawHeld = resolve; });
+    const held = new Promise<Request>(resolve => { sawHeld = resolve; });
     const done = new Promise<void>(resolve => { finished = resolve; });
     let captured = false, previewStatus: number | null = null;
     try {
@@ -156,15 +156,22 @@ describe("invoice selected-service currency transitions", () => {
         if (body.currency !== "SAR" || captured) return route.continue();
         captured = true;
         try {
-          const response = await route.fetch(); previewStatus = response.status(); sawHeld();
+          const response = await route.fetch(); previewStatus = response.status(); sawHeld(route.request());
           await released; await route.fulfill({ response }).catch(() => {});
-        } finally { sawHeld(); finished(); }
+        } finally { sawHeld(route.request()); finished(); }
       });
-      await moneyCurrency(page).selectOption("SAR"); await held; expect(previewStatus).toBe(200);
+      await moneyCurrency(page).selectOption("SAR"); const sar = await held; expect(previewStatus).toBe(200);
       for (const currency of ["USD", "YER", "USD"] as const) await moneyCurrency(page).selectOption(currency);
       expect(await price(page).inputValue()).toBe("");
       release(); await done;
-      await page.waitForLoadState("networkidle");
+      // A currency switch may abort the old preview. Wait for that request
+      // to finish or be cancelled, independently of background page traffic.
+      const response = await sar.response();
+      if (response) await response.finished();
+      else expect(sar.failure()).not.toBeNull();
+      const problem = page.getByTestId("invoice-input-problem-0");
+      await problem.waitFor({ state: "visible" });
+      expect(await problem.innerText()).toContain("لا يوجد سعر مقرر بهذه العملة");
       expect(await moneyCurrency(page).inputValue()).toBe("USD");
       expect(await price(page).inputValue()).toBe(""); expect(await save(page).isDisabled()).toBe(true);
       await noMoney(patientId);
