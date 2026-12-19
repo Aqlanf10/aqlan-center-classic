@@ -379,9 +379,10 @@ async function assertDownloads(page: Page, result: ReportResult, expected: Witne
       const actual = cells.slice(1).find(values => values[9] === row.note);
       expect(actual, `${kind}: ${row.note}`).toBeDefined();
       expect(actual?.[1]).toBe(row.patientName);
-      expect(actual?.[4]).toBe(kind === "CSV" && row.nativeMinor < 0 ? `'${row.exportText}` : row.exportText);
+      // Signed numeric amounts remain verbatim in both export formats.
+      expect(actual?.[4]).toBe(row.exportText);
       expect(actual?.[5]).toBe(row.targetLabel);
-      expect(actual?.[6]).toBe(kind === "CSV" && row.settlementText.startsWith("-") ? `'${row.settlementText}` : row.settlementText);
+      expect(actual?.[6]).toBe(row.settlementText);
       expect(actual?.[8]).toBe(row.receiver);
     }
   }

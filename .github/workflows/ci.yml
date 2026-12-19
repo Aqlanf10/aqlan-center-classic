@@ -278,6 +278,7 @@ jobs:
         run: >-
           npm run test:postgres --
           __tests__/postgres/schema-ownership.test.ts
+          __tests__/postgres/schema-fingerprint.test.ts
           __tests__/postgres/radiology-requests.test.ts
           __tests__/postgres/prescription-snapshot.test.ts
           __tests__/postgres/device-backup-restore.test.ts
@@ -522,6 +523,13 @@ jobs:
 
       - name: Install PDF text inspection tool
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends poppler-utils
+
+      - name: Fast browser contracts for collections exports and legacy account preview
+        if: matrix.shard == 1
+        run: >-
+          npm run test:security-http --
+          __tests__/security-http/collections-native-currency-ui.test.ts
+          __tests__/security-http/legacy-reconciliation-preview-built-page.test.ts
 
       - name: HTTP security integration tests
         env:
