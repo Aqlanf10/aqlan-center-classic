@@ -95,32 +95,20 @@ jobs:
       - name: Verify environment contract
         run: npm run verify:environment
 
-      - name: Typecheck
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: npm run typecheck
-
-      # Phase 1A introduced ESLint primarily as a correctness guardrail
-      # (not a formatting campaign). Keep it mandatory in CI so hook-rule
-      # regressions cannot pass typecheck/build unnoticed.
-      - name: Lint
-        run: npm run lint
-
-      # (P-01) حارس تجميع المال — لا جمع عبر العملات في كود المنتج: أي SUM
-      # على أعمدة المال بلا بعد العملة يفشل البناء (انحدار P0-1).
-      - name: Money aggregation guard
-        run: npm run scan:money
-
-      - name: Unit tests
-        run: npm test -- --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ runner.temp }}/unit-counts.json
-
-      - name: Publish unit test counts
-        if: always()
-        run: |
-          report="${{ runner.temp }}/unit-counts.json"
-          if test -f "$report"; then node scripts/ci-test-counts.mjs "$report" unit; fi
+      # Check lockfile, migration and route contracts before the full suite.
+      # These tests also remain in the ordinary unit suite.
+      - name: Fast integration contracts
+        run: >-
+          npm test --
+          __tests__/dependency-resolution-repair.test.ts
+          __tests__/reviewed-dependency-overrides.test.mjs
+          __tests__/classic-migration-lineage-contract.test.ts
+          __tests__/unified-print-presentation.test.tsx
+          scripts/audits/m2-route-capability-map.test.mjs
+          scripts/audits/staff-cutover-readiness.test.mjs
 
       - name: Dependency audit
+        id: dependency_audit
         # Preserve complete raw reports. Only the exact reviewed braces advisory
         # may receive a disposition after independent fail-closed verification;
         # every other advisory, malformed report or failed lookup blocks.
@@ -129,7 +117,7 @@ jobs:
         run: node --import tsx scripts/ci-audit.mjs
 
       - name: Upload exact dependency audit evidence
-        if: always()
+        if: always() && (steps.dependency_audit.outcome == 'success' || steps.dependency_audit.outcome == 'failure')
         uses: actions/upload-artifact@v4
         with:
           name: scoped-dependency-audit
@@ -161,6 +149,31 @@ jobs:
       # خام في app/api يفشل البناء؛ كل القراءة عبر readJsonBody المحدود (S8).
       - name: Raw body parser scanner
         run: npm run ci:scan:body
+
+      - name: Typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run typecheck
+
+      # Phase 1A introduced ESLint primarily as a correctness guardrail
+      # (not a formatting campaign). Keep it mandatory in CI so hook-rule
+      # regressions cannot pass typecheck/build unnoticed.
+      - name: Lint
+        run: npm run lint
+
+      # (P-01) حارس تجميع المال — لا جمع عبر العملات في كود المنتج: أي SUM
+      # على أعمدة المال بلا بعد العملة يفشل البناء (انحدار P0-1).
+      - name: Money aggregation guard
+        run: npm run scan:money
+
+      - name: Unit tests
+        run: npm test -- --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ runner.temp }}/unit-counts.json
+
+      - name: Publish unit test counts
+        if: always()
+        run: |
+          report="${{ runner.temp }}/unit-counts.json"
+          if test -f "$report"; then node scripts/ci-test-counts.mjs "$report" unit; fi
 
       - name: Production build
         env:
