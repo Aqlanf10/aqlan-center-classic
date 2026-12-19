@@ -311,9 +311,11 @@ describe("PG18 schema ownership characterization", () => {
     const runtimeApplicationTables = report.runtimeCatalog.tables
       .filter((entry) => entry.table !== "schema_migrations");
 
-    expect(migrationApplicationTables).toHaveLength(219);
-    expect(runtimeApplicationTables).toHaveLength(219);
+    // Migration 0110 adds radiology requests to both supported schema paths.
+    expect(migrationApplicationTables).toHaveLength(220);
+    expect(runtimeApplicationTables).toHaveLength(220);
     for (const catalog of [migrationApplicationTables, runtimeApplicationTables]) {
+      expect(catalog.some(entry => entry.table === "radiology_requests")).toBe(true);
       expect(catalog.some(entry => entry.table === "inventory_purchase_receipts")).toBe(true);
       for (const table of ["ortho_followup_coverage_revisions", "ortho_followup_coverage_rejections", "lab_work_intents", "lab_work_members", "lab_prescription_source_memberships", "lab_work_commands", "lab_work_intent_schema"]) {
         expect(catalog.some(entry => entry.table === table)).toBe(true);
