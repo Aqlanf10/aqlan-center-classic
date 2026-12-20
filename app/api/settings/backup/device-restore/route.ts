@@ -1,9 +1,10 @@
+import { MAX_SIGNED_RESTORE_PROOF_BYTES } from "@/lib/restore/device-archive-trust";
 import { NextResponse } from "next/server";
 import { requireBackupAdminReadOnly } from "@/lib/backupReadOnly";
 import { getPool } from "@/lib/db";
 import { verifySovereignOwnerOnClient } from "@/lib/patient-numbering-authority";
 import { BodyTooLargeError, readBoundedBody, readJsonBody } from "@/lib/http-body";
-import { DEVICE_RESTORE_CHUNK_BYTES, deviceRestoreConfig } from "@/lib/restore/device-policy";
+import { DEVICE_RESTORE_CHUNK_BYTES, DEVICE_RESTORE_MAX_BYTES, deviceRestoreConfig } from "@/lib/restore/device-policy";
 import {
   cancelDeviceRestoreUpload, DeviceRestoreError, deviceRestoreStatus,
   runDeviceRestore, sendDeviceRestoreChunk, startDeviceRestore,
@@ -37,7 +38,7 @@ export async function GET() {
     const config = deviceRestoreConfig();
     if (!config) return respond({ available: false });
     const status = await deviceRestoreStatus(config, actorId).catch(() => null);
-    return status ? respond({ available: true, bytes: config.bytes, chunkBytes: DEVICE_RESTORE_CHUNK_BYTES, ...status })
+    return status ? respond({ available: true, legacyBytes: config.bytes || undefined, acceptsSignedProof: config.trustedKeys.size > 0, maxBytes: DEVICE_RESTORE_MAX_BYTES, proofMaxBytes: MAX_SIGNED_RESTORE_PROOF_BYTES, chunkBytes: DEVICE_RESTORE_CHUNK_BYTES, ...status })
       : respond({ available: false });
   } catch (error) { return failure(error); }
 }
@@ -62,13 +63,13 @@ export async function POST(request: Request) {
         await readBoundedBody(request, DEVICE_RESTORE_CHUNK_BYTES)));
     }
     if (contentType !== "application/json") return respond({ message: "نوع الطلب غير صالح." }, 415);
-    const body = await readJsonBody<Record<string, unknown>>(request, 1024).catch((error) => {
+    const body = await readJsonBody<Record<string, unknown>>(request, MAX_SIGNED_RESTORE_PROOF_BYTES * 2 + 256).catch((error) => {
       if (error instanceof BodyTooLargeError) throw error;
       throw new DeviceRestoreError(400, "طلب غير صالح.");
     });
     if (!body || typeof body !== "object") return respond({ message: "طلب غير صالح." }, 400);
     if (action === "start" && typeof body.bytes === "number") {
-      return respond(await startDeviceRestore(config, actorId, body.bytes));
+      return respond(await startDeviceRestore(config, actorId, body.bytes, body.proof));
     }
     if (typeof body.id === "string" && action === "cancel") {
       return respond(await cancelDeviceRestoreUpload(config, actorId, body.id));

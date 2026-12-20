@@ -207,6 +207,18 @@ export default function BackupRecoveryPage() {
         </div>
       </section>
 
+      {data ? (
+        <section className="mb-4 rounded-2xl border border-slate-200 bg-white p-4">
+          <h2 className="text-sm font-black text-navy-950">نسخة كاملة إلى جهازك</h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            ملف واحد يضم قاعدة البيانات والمرفقات. احفظه في مكان خاص. تنزيله لا يغيّر بيانات كلاسيك ولا يبدأ الاستعادة.
+          </p>
+          <a href="/api/backup/full" className="mt-3 inline-flex rounded-xl border border-brand-blue bg-white px-3 py-2 text-xs font-black text-brand-blue">
+            تنزيل نسخة كاملة (.tar.gz)
+          </a>
+        </section>
+      ) : null}
+
       <DeviceBackupRestorePanel />
 
       {data ? (

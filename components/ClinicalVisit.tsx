@@ -910,6 +910,9 @@ export function ClinicalVisit({ visitId, onSigned, autoReview = false, expectedP
   };
   const changeLabWork = (index:number,next:LabWorkDraft) => updateDrafts(rows => rows.map((row,i) => i===index
     ? {...row,labWork:next} : row.labWork?.intentId===next.intentId ? {...row,labWork:{...row.labWork,prescription:next.prescription}} : row));
+  const invalidPriceIndex = canEditWork
+    ? drafts.findIndex(draft => parseAmount(draft.price, draft.currency) === null)
+    : -1;
   const lines = drafts.map((draft) => ({
     quantity: draft.quantity,
     unitPriceMinor: parseAmount(draft.price, draft.currency) ?? 0,
@@ -965,6 +968,7 @@ export function ClinicalVisit({ visitId, onSigned, autoReview = false, expectedP
   const ownerlessPricedWork = doctorId === null && drafts.some((draft) =>
     draft.doctorId === null && (parseAmount(draft.price, draft.currency) ?? 0) * draft.quantity > 0);
 
+  const saveDraft = () => invalidPriceIndex < 0 && send(payload());
   const payload = () => !canEditWork ? ({...notes}) : ({
     ...notes, doctorId,
     billingCurrency: visitCurrency,
@@ -975,7 +979,7 @@ export function ClinicalVisit({ visitId, onSigned, autoReview = false, expectedP
       toothCode: draft.toothCode ? Number(draft.toothCode) : null,
       surfaces: draft.surfaces || null,
       quantity: draft.quantity,
-      unitPriceMinor: parseAmount(draft.price, draft.currency) ?? 0,
+      unitPriceMinor: parseAmount(draft.price, draft.currency),
       priceReason: draft.priceReason?.trim() || null,
       doctorId: draft.doctorId,
       planItemId: draft.planItemId,
@@ -1525,7 +1529,11 @@ export function ClinicalVisit({ visitId, onSigned, autoReview = false, expectedP
           {/* (TD-05 second owner review — Finding 7) عملةٌ واحدة: الإجمالي
               المألوف. عملتان: مجموعان منفصلان موسومان + تحذير — لا رقمٌ واحد
               يجمع دولارًا بغير عملته أبدًا. */}
-          {mixedCurrencies ? (
+          {invalidPriceIndex >= 0 ? (
+            <span role="alert" className="text-sm font-bold text-danger-700">
+              اكتب سعرًا صحيحًا للإجراء رقم {invalidPriceIndex + 1} قبل الحفظ.
+            </span>
+          ) : mixedCurrencies ? (
             <span className="flex flex-col items-end" data-testid="currency-subtotals">
               {currencyTotals.map((bucket) => (
                 <span key={bucket.currency} className="text-sm font-extrabold text-navy-900">
@@ -1620,7 +1628,7 @@ export function ClinicalVisit({ visitId, onSigned, autoReview = false, expectedP
                           i === index ? { ...row, quantity: Math.max(1, Number(event.target.value) || 1) } : row))}
                         aria-label="الكمية"
                         className="w-20 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                      <input value={draft.price} inputMode="decimal" dir="ltr"
+                      <input value={draft.price} inputMode="decimal" dir="ltr" aria-invalid={index === invalidPriceIndex}
                         onChange={(event) => updateDrafts((rows) => rows.map((row, i) =>
                           i === index ? { ...row, price: event.target.value } : row))}
                         aria-label="السعر"
@@ -1768,7 +1776,7 @@ export function ClinicalVisit({ visitId, onSigned, autoReview = false, expectedP
           {visit.patientId === null ? (
             <LinkPatient runMutation={run=>labCommand.withMutationLock("ordinary",run)} visitId={visit.id} suggestion={visit.patientName} canAct={currentOwner} onLinked={() => void load()}
               onOpenFile={async () => {
-                if (!(await send(payload())) || !currentOwner()) return;
+                if (!(await saveDraft()) || !currentOwner()) return;
                 const patientId = await openPatientFile(visit.id);
                 if (patientId && currentOwner()) window.location.href = `/patients/${patientId}?tab=today`;
               }} />
@@ -1790,7 +1798,7 @@ export function ClinicalVisit({ visitId, onSigned, autoReview = false, expectedP
         {signatureBlock ? <p role="status" data-testid="visit-signature-blocked"
           className="mb-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900">{signatureBlock}</p> : null}
         <div id="visit-sign" className="flex scroll-mt-4 flex-wrap gap-2">
-          <button onClick={() => void send(payload())} disabled={busy}
+          <button onClick={() => void saveDraft()} disabled={busy}
             className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-bold text-navy-800 disabled:opacity-40">
             احفظ بلا توقيع
           </button>
@@ -1806,7 +1814,7 @@ export function ClinicalVisit({ visitId, onSigned, autoReview = false, expectedP
                 if (!checked.ok) { setError(checked.message); return; }
               }
               // الحفظ ثم المراجعة: توقيعٌ يترك ما كُتب في الشاشة غير محفوظ يفقد العمل.
-              if (!(await send(payload())) || !currentOwner()) return;
+              if (!(await saveDraft()) || !currentOwner()) return;
               /* (VISIT-2) المريض الجديد بلا ملف: يُفتح ملفّه أولًا ثم يكمل الإنهاء من «زيارة اليوم»
                  في ملفّه — فيأتي بعد التوقيع الشبّاك (التحصيل وحجز الجلسة القادمة) ويبقى الملف مفتوحًا. */
               if (visit.patientId === null) {

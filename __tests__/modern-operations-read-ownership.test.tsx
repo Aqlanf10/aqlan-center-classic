@@ -117,6 +117,69 @@ it("task reads bind to committed query identity and discard a superseded respons
 });
 
 
+it.each([
+  ["contract", "١٢٫٣٤٥", 1235], ["contract", "٠", 0], ["contract", " ", null],
+  ["addendum", "١٢٫٣٤٥", 1235], ["addendum", "٠", 0], ["addendum", " ", null],
+] as const)("rejects invalid %s money before submission, then handles '%s'", async (mode, amount, minor) => {
+  const contract = { id: 1, contractNumber: "SYN", staffId: 1, staffName: "Synthetic", title: "Synthetic contract",
+    templateKind: "support_staff", status: "active", startDate: "2026-01-01", endDate: null, termsPayload: {},
+    salaryCurrency: "SAR", baseSalaryMinor: 10000, commissionRatePercent: null };
+  const posted: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === "POST" || init?.method === "PATCH") {
+      posted.push(JSON.parse(String(init.body)));
+      return { ...response({}), ok: false, status: 400 };
+    }
+    return response(url === "/api/hr/contracts/1" ? { contract, addenda: [] } : url.startsWith("/api/hr/contracts?") ? [contract]
+      : url === "/api/hr/staff" ? [{ id: 1, fullName: "Synthetic" }] : []);
+  }));
+  const admission = { owner: "synthetic", admin: true, contractsVisible: true };
+  const reserve = vi.fn(() => true);
+  const props = { session: { username: "synthetic", role: "admin" } as const, pendingSave: undefined, saveAdmission: admission,
+    mountSaveAdmission: () => ({ view: admission, canAdmit: () => true, detach: () => {} }), onReserveSave: reserve, onSettleSave: () => false };
+  const f = frame();
+  const draw = () => { const tree = render(f, () => HrContractsPanel(props)); commit(f); return nodes(tree); };
+  const click = async (label: string) => {
+    const control = draw().find(n => n.type === "button" && text(n).includes(label))!;
+    expect(control.props.disabled).not.toBe(true);
+    (control.props.onClick as () => void)(); await settle();
+  };
+  const change = (label: string, value: string) => {
+    const tree = draw();
+    const input = label === "راتب الملحق الشهري"
+      ? nodes(tree.find(n => n.type === "label" && text(n).includes(label))!).find(n => n.type === "input")!
+      : tree.find(n => n.props["aria-label"] === label || (label === "title" && String(n.props.placeholder).includes("تعديل ساعات"))
+      || (label === "details" && n.type === "textarea"))!;
+    (input.props.onChange as (e: {target: {value: string}}) => void)({target: {value}});
+  };
+  const submit = async () => {
+    const form = draw().find(n => n.type === "form")!;
+    await (form.props.onSubmit as (e: {preventDefault(): void}) => Promise<void>)({preventDefault() {}});
+    await settle();
+  };
+  draw(); await settle();
+  if (mode === "contract") {
+    await click("إنشاء عقد جديد");
+    change("الموظف", "1"); change("مسمى العقد", "Synthetic"); change("عملة الأجر", "SAR");
+    change("أجر الساعة", "1,,2"); await submit();
+    expect(posted).toHaveLength(0);
+    expect(draw().some(n => n.props.role === "alert" && text(n).includes("أجر الساعة"))).toBe(true);
+    change("أجر الساعة", minor === 0 ? "١٫٠٠٥" : "  ");
+  } else {
+    await click("عرض وتعديل"); await click("إضافة ملحق");
+    change("title", "Synthetic"); change("details", "Synthetic");
+  }
+  const salary = mode === "contract" ? "الراتب الأساسي" : "راتب الملحق الشهري";
+  change(salary, "12,50"); await submit();
+  expect(reserve).not.toHaveBeenCalled(); expect(posted).toHaveLength(0);
+  expect(draw().some(n => n.props.role === "alert" && text(n).includes("راتب"))).toBe(true);
+  change(salary, amount); await submit();
+  expect(posted).toHaveLength(1);
+  if (mode === "addendum" && minor === null) expect(posted[0]).not.toHaveProperty("baseSalaryMinor");
+  else expect(posted[0]).toMatchObject({baseSalaryMinor: minor, salaryCurrency: "SAR"});
+  if (mode === "contract") expect(posted[0].termsPayload).toMatchObject({hourlyRateMinor: minor === 0 ? 101 : null});
+});
+
 it("contract expiry is a committed clock observation, stable during render and refreshed on timer/focus", async () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-01T00:00:00Z"));
   const listeners = new Map<string, () => void>();

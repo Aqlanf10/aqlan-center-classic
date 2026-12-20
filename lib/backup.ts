@@ -171,9 +171,13 @@ export function insertStatement(
   columnTypes?: Map<string, string>,
   identityInsert = false,
 ): string {
-  const values = columns.map((column) =>
-    sqlValueForColumn(row[column], columnTypes?.get(column)),
-  ).join(", ");
+  const values = columns.map((column) => {
+    // Only an explicit null represents SQL NULL in a selected column.
+    if (!Object.hasOwn(row, column) || row[column] === undefined) {
+      throw new Error("Backup row is missing a selected column");
+    }
+    return sqlValueForColumn(row[column], columnTypes?.get(column));
+  }).join(", ");
   return `INSERT INTO ${table} (${columns.map((c) => `"${c}"`).join(", ")}) ${identityInsert ? "OVERRIDING SYSTEM VALUE " : ""}VALUES (${values});`;
 }
 

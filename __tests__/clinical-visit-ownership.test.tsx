@@ -186,6 +186,30 @@ beforeEach(() => {
 });
 afterEach(() => { unmount(); vi.unstubAllGlobals(); });
 
+it.each([["٠", 0], ["١٢٫٣٤٥", 1235]] as const)("blocks invalid procedure prices before POST and accepts %s", async (value, minor) => {
+  stored.set(91001, { ...stored.get(91001), billingCurrency: "SAR", procedures: [{
+    serviceId: 96001, toothCode: 16, surfaces: null, quantity: 1, unitPriceMinor: 100, doctorId: 94001, planItemId: null,
+  }] });
+  await mount();
+  const changePrice = async (price: string) => {
+    const input = find(node => node.props["aria-label"] === "السعر");
+    (input.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: price } });
+    await flush();
+  };
+  for (const price of ["12,50", ""]) {
+    await changePrice(price);
+    for (const action of ["احفظ بلا توقيع", "مراجعة وإنهاء الزيارة"]) {
+      await invoke(button(action)); await flush();
+      expect(writes()).toHaveLength(0);
+      expect(nodes().some(node => node.props.role === "alert" && contents(node).includes("سعر"))).toBe(true);
+    }
+  }
+  await changePrice(value);
+  await invoke(button("احفظ بلا توقيع")); await flush();
+  expect(writes()).toHaveLength(1);
+  expect(JSON.parse(writes()[0][1].body).procedures[0].unitPriceMinor).toBe(minor);
+});
+
 describe("clinical visit owner retirement", () => {
   it("cannot save A's draft to B while B's first read is pending", async () => {
     await mount(); expect(field("② التشخيص").props.value).toBe("Visit A diagnosis");

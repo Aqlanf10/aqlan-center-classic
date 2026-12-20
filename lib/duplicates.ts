@@ -14,6 +14,8 @@
  * تحتال عليه — بإضافة نقطة إلى الاسم — فيصير التكرار أخفى لا أقلّ.
  */
 
+import { normalizeSearchText } from "./patient-search";
+
 /** تطبيع الاسم للمقارنة: يُزال التشكيل والمدّ وتُوحّد الحروف المتشابهة والمسافات. */
 export function normalizeName(raw: string): string {
   return raw
@@ -66,6 +68,13 @@ export interface CandidatePatient {
   birthYear: number | null;
 }
 
+/** Comparison only. Keep stored values and the shared portal phone check unchanged. */
+export function duplicatePhones({ phone, altPhone }: Pick<CandidatePatient, "phone" | "altPhone">): string[] {
+  return [phone, altPhone]
+    .filter((value): value is string => Boolean(value))
+    .map(value => normalizeSearchText(value).replace(/[ ()+-]/g, ""));
+}
+
 export type MatchReason = "phone" | "same_name" | "similar_name" | "name_and_age";
 
 export const MATCH_LABEL: Record<MatchReason, string> = {
@@ -106,12 +115,12 @@ export function findDuplicates(
   input: { fullName: string; phone: string | null; altPhone: string | null; birthYear: number | null },
   candidates: CandidatePatient[],
 ): DuplicateMatch[] {
-  const phones = [input.phone, input.altPhone].filter((p): p is string => Boolean(p));
+  const phones = duplicatePhones(input);
   const target = normalizeName(input.fullName);
   const matches: DuplicateMatch[] = [];
 
   for (const candidate of candidates) {
-    const candidatePhones = [candidate.phone, candidate.altPhone].filter(Boolean) as string[];
+    const candidatePhones = duplicatePhones(candidate);
     const phoneMatch = candidatePhones.some((stored) => phones.some((given) => samePhone(given, stored)));
     const sameName = normalizeName(candidate.fullName) === target;
     const overlap = nameOverlap(input.fullName, candidate.fullName);

@@ -13,6 +13,17 @@ import type { Currency } from "./money";
 import type { LabOrder } from "./lab";
 import type { Appointment } from "./schedule";
 
+/** Only an omitted selector requests the catalog. Validate before reading report data. */
+export function parseLabReconciliationParty(params: URLSearchParams): { partyId: number | null } | { error: string } {
+  const ids = params.getAll("partyId");
+  if (ids.length === 0) return { partyId: null };
+  const id = Number(ids[0]);
+  if (ids.length !== 1 || !/^[0-9]+$/.test(ids[0]) || !Number.isSafeInteger(id) || id < 1 || id > 2_147_483_647) {
+    return { error: "معرّف المختبر غير صالح." };
+  }
+  return { partyId: id };
+}
+
 export interface ReconcileOrderItem {
   orderId: number;
   patientName: string;

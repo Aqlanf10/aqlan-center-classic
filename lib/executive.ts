@@ -7,6 +7,7 @@ import {
   type JournalEntry,
 } from "./accounting";
 import type { Currency } from "./money";
+import { csvRow } from "./csv";
 import type { ExecutiveBillingRow, ExecutiveReceivableRow } from "./reports";
 import type { Visit } from "./flow";
 
@@ -315,7 +316,7 @@ export function executiveCsv(kpis: ExecutiveKpis): string {
   rows.push(["الإشغال", "دقائق شغل", "", kpis.occupancy.occupiedMinutes]);
   rows.push(["الإشغال", "دقائق سعة", "", kpis.occupancy.capacityMinutes]);
   rows.push(["الإشغال", "نسبة الإشغال %", "", kpis.occupancy.pct]);
-  return rows.map((row) => row.map((cell) => String(cell)).join(",")).join("\n");
+  return rows.map(csvRow).join("\n");
 }
 
 // ── نطاقات الفترة ────────────────────────────────────────────────────────────

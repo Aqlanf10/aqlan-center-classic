@@ -11,6 +11,7 @@ import { requireSession } from "@/lib/session";
 import {
   buildBatchSettlementNote,
   detectLabAppointmentMismatches,
+  parseLabReconciliationParty,
   reconcileLabStatement,
   type ReconcileOrderItem,
 } from "@/lib/lab-reconciliation";
@@ -69,8 +70,9 @@ export async function GET(request: Request) {
       return privateJson({ message: "تعذّر التحقق من أرصدة المختبرات." }, 503);
     }
   }
-  const partyIdParam = searchParams.get("partyId");
-  const targetPartyId = partyIdParam ? Number(partyIdParam) : null;
+  const selection = parseLabReconciliationParty(searchParams);
+  if ("error" in selection) return privateJson({ message: selection.error }, 400);
+  const targetPartyId = selection.partyId;
 
   try {
     const now = new Date();
@@ -90,7 +92,7 @@ export async function GET(request: Request) {
     const risks = detectLabAppointmentMismatches(upcomingAppts, allOrders, todayStr);
 
     // إذا طُلب مختبر بعينه:
-    if (targetPartyId) {
+    if (targetPartyId !== null) {
       const party = labParties.find((p) => p.id === targetPartyId);
       if (!party) {
         return privateJson({ message: "المختبر غير موجود." }, 404);

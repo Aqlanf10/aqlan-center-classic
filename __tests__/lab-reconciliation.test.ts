@@ -3,10 +3,33 @@ import {
   reconcileLabStatement,
   buildBatchSettlementNote,
   detectLabAppointmentMismatches,
+  parseLabReconciliationParty,
   type ReconcileOrderItem,
 } from "../lib/lab-reconciliation";
 import type { Appointment } from "../lib/schedule";
 import type { LabOrder } from "../lib/lab";
+
+describe("lab reconciliation party selection", () => {
+  const select = (...ids: string[]) =>
+    parseLabReconciliationParty(new URLSearchParams(ids.map((id) => ["partyId", id])));
+
+  it("reserves the catalog for an omitted party", () => {
+    expect(select()).toEqual({ partyId: null });
+  });
+
+  it.each(["1", "024", "2147483647"])("selects a single decimal lab ID %s", (id) => {
+    expect(select(id)).toEqual({ partyId: Number(id) });
+  });
+
+  it.each(["", " ", "0", "-1", "2.5", "3e1", "lab", "2147483648"])("keeps invalid selection %j distinct from the catalog", (id) => {
+    expect(select(id)).toHaveProperty("error");
+  });
+
+  it("requires a single selection even if repeated values agree", () => {
+    expect(select("1", "1")).toHaveProperty("error");
+    expect(select("1", "2")).toHaveProperty("error");
+  });
+});
 
 describe("lib/lab-reconciliation (Lab Statement Reconciliation & Delivery Alerts)", () => {
   const sampleItems: ReconcileOrderItem[] = [

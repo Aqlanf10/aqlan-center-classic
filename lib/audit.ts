@@ -124,6 +124,7 @@ export type AuditAction =
   // ── من مستودع الوكيل الآخر: بوابة التسعير، نسب الإهلاك، الوصفات، النسخة الكاملة ──
   | "services.price_batch" | "services.provisional"
   | "material_rate.set" | "material_rate.clear"
+  | "radiology.create"
   | "prescription.create" | "prescription.void"
   | "referral.create" | "referral.complete" | "referral.cancel"
   /* (REF-1) خطوات الإحالة الداخلية. */
@@ -407,6 +408,7 @@ export const AUDIT_LABEL: Record<AuditAction, string> = {
   "services.provisional": "ملء أسعار تخمينية موسومة",
   "material_rate.set": "تحديد نسبة إهلاك مواد",
   "material_rate.clear": "محو نسبة إهلاك مواد",
+  "radiology.create": "إصدار طلب أشعة",
   "prescription.create": "إصدار وصفة موثّقة",
   "prescription.void": "إبطال وصفة بسببها",
   "referral.create": "إحالة مريض إلى أخصائي",

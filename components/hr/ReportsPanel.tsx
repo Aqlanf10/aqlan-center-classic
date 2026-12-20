@@ -1,5 +1,6 @@
 "use client";
 
+import { quotedCsvCell } from "@/lib/csv";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Printer, RefreshCw } from "lucide-react";
 import { useHrReadEpoch } from "./useHrReadEpoch";
@@ -131,7 +132,7 @@ export function HrReportsPanel() {
       ...payrollRows,
     ];
     const csv =
-      "\uFEFF" + rows.map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      "\uFEFF" + rows.map((row) => row.map(quotedCsvCell).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

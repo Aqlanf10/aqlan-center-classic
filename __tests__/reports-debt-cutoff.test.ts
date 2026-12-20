@@ -147,11 +147,54 @@ describe("outstanding debt uses one inclusive clinic-date cutoff", () => {
   });
 });
 
+it("limits accrued debt rows, plans, exports and KPI values to the selected settlement currency", async () => {
+  const pid = await patient();
+  await invoice(pid, "YER", 500);
+  const usd = await invoice(pid, "USD", 14);
+  await payment(pid, usd, "USD", 2, "2026-10-11T12:00:00+03:00");
+  await q("INSERT INTO treatment_plans (patient_id, title, total_minor, base_currency) VALUES ($1,'YER only',9000,'YER')", [pid]);
+  const run = (currency: string) => buildReport("debt", parseFilters(new URLSearchParams({
+    preset: "custom", from: "2026-10-10", to: "2026-10-20", debtMode: "accrued", patientId: String(pid), currency,
+  })));
+  expect((await run("all")).rows?.map(row => row.currency)).toEqual(["YER", "USD"]);
+  const result = await run("USD");
+  expect(result.rows).toMatchObject([{ currency: "USD", billedMinor: 1400, paidMinor: 200, accruedMinor: 1200 }]);
+  expect(result.kpis.map(k => [k.currency, k.minor])).toEqual([["USD", 1200], ["USD", 1400], ["USD", 200]]);
+  const csv = reportCsv(result.columns!, result.rows!, result.baseCurrency);
+  expect(csv).toContain("12.00 USD");
+  expect(csv).not.toContain("YER");
+  const empty = await run("SAR");
+  expect(empty.rows).toEqual([]);
+  expect(empty.kpis.map(k => [k.currency, k.minor])).toEqual([["SAR", 0], ["SAR", 0], ["SAR", 0]]);
+});
+
 describe("debt movement clips each monthly row to the selected clinic dates", () => {
   async function movement(pid: number, from: string, to: string) {
     const params = new URLSearchParams({ report: "debt", debtMode: "movement", preset: "custom", from, to, patientId: String(pid) });
     return buildReport("debt", parseFilters(params));
   }
+
+  it("uses the same doctor and specialty cohort for movements, snapshots and the closing chart", async () => {
+    const pid = await patient();
+    await invoice(pid, "YER", 1000, "2026-10-09T12:00:00+03:00");
+    const iid = await invoice(pid, "YER", 225);
+    const doctor = (await q("INSERT INTO parties (name, kind) VALUES ('Cutoff doctor', 'doctor') RETURNING id")).rows[0].id;
+    const service = (await q("INSERT INTO services (name, category) VALUES ('Cutoff service', 'endo') RETURNING id")).rows[0].id;
+    await q(`INSERT INTO invoice_items (invoice_id, service_id, doctor_id, description, quantity, unit_price_minor, total_minor)
+      VALUES ($1, $2, $3, 'Cutoff service', 1, 225, 225)`, [iid, service, doctor]);
+    const filtered = (doctorId: number, specialty: string) => buildReport("debt", parseFilters(new URLSearchParams({
+      debtMode: "movement", preset: "custom", from: "2026-10-10", to: "2026-10-20", patientId: String(pid),
+      doctorId: String(doctorId), specialty,
+    })));
+    const included = await filtered(doctor, "endo");
+    expect(included.monthly?.rows).toMatchObject([{ openingMinor: 1000, newDebtMinor: 225, closingMinor: 1225 }]);
+    for (const excluded of [await filtered(doctor + 1, "endo"), await filtered(doctor, "surgery")]) {
+      expect(excluded.monthly?.rows).toEqual([]);
+      expect(excluded.bars).toMatchObject([{ minor: 0 }]);
+      expect(excluded.kpis.find(k => k.key === "opening")?.minor).toBe(0);
+      expect(excluded.kpis.find(k => k.key === "closing")?.minor).toBe(0);
+    }
+  });
 
   it("reports December and January in order and reconciles movements and boundary balances by currency", async () => {
     const pid = await patient();

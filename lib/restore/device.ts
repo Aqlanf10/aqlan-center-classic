@@ -4,7 +4,8 @@ import { chmod, lstat, mkdir, open, readFile, realpath, rename, rmdir, stat, unl
 import path from "node:path";
 import { Client } from "pg";
 import { restoreClientConfigFor } from "./client-config";
-import { DEVICE_RESTORE_CHUNK_BYTES, DEVICE_RESTORE_MAX_TAR_BYTES, type deviceRestoreConfig } from "./device-policy";
+import { DEVICE_RESTORE_CHUNK_BYTES, DEVICE_RESTORE_MAX_BYTES, DEVICE_RESTORE_MAX_TAR_BYTES, type deviceRestoreConfig } from "./device-policy";
+import { MAX_SIGNED_RESTORE_PROOF_BYTES, verifyDeviceArchiveProof, type DeviceArchiveProof } from "./device-archive-trust";
 import { stagedRestore } from "./staging";
 
 type Config = NonNullable<ReturnType<typeof deviceRestoreConfig>>;
@@ -13,6 +14,7 @@ type State = {
   id: string;
   actorId: number;
   archiveSha256: string;
+  proof?: DeviceArchiveProof;
   updatedAt: string;
   documentsVerified?: number;
   tablesCount?: number;
@@ -65,32 +67,119 @@ async function underLock<T>(root: string, work: () => Promise<T>) {
 }
 const now = () => new Date().toISOString();
 
+function authorizedArchive(config: Config, state: State) {
+  if (state.proof) {
+    const signed = verifyDeviceArchiveProof(state.proof, config.trustedKeys, DEVICE_RESTORE_MAX_BYTES);
+    return signed && state.archiveSha256 === signed.digest ? signed : null;
+  }
+  if (config.bytes && state.archiveSha256 === config.digest) return { bytes: config.bytes, digest: config.digest };
+  return null;
+}
+function selectArchive(config: Config, size: number, proofText?: unknown) {
+  if (!Number.isSafeInteger(size) || size < 1 || size > DEVICE_RESTORE_MAX_BYTES) {
+    throw new DeviceRestoreError(422, "حجم ملف النسخة غير صالح أو يتجاوز الحد المسموح.");
+  }
+  if (proofText !== undefined) {
+    if (typeof proofText !== "string" || Buffer.byteLength(proofText, "utf8") > MAX_SIGNED_RESTORE_PROOF_BYTES) {
+      throw new DeviceRestoreError(422, "ملف اعتماد النسخة غير صالح.");
+    }
+    let raw: unknown;
+    try { raw = JSON.parse(proofText); } catch { throw new DeviceRestoreError(422, "ملف اعتماد النسخة غير صالح."); }
+    const selected = verifyDeviceArchiveProof(raw, config.trustedKeys, DEVICE_RESTORE_MAX_BYTES);
+    if (!selected || proofText.trim() !== JSON.stringify(selected.proof) || selected.bytes !== size) {
+      throw new DeviceRestoreError(422, "تعذر اعتماد الملف: تحقّق من توقيع النسخة وحجمها ومصدرها.");
+    }
+    return selected;
+  }
+  if (!config.bytes || size !== config.bytes) {
+    throw new DeviceRestoreError(422, "أرفق ملف الاعتماد الموقّع للنسخة، أو اختر النسخة القديمة المعتمدة مسبقًا.");
+  }
+  return { bytes: config.bytes, digest: config.digest };
+}
+
 export async function deviceRestoreStatus(config: Config, actorId: number) {
   const root = await privateRestoreRoot(config);
   const state = await readState(root);
-  if (!state || state.actorId !== actorId || state.archiveSha256 !== config.digest) return { phase: "idle" as const };
+  if (!state || state.actorId !== actorId) return { phase: "idle" as const };
+  const archive = authorizedArchive(config, state);
+  if (!archive) return { phase: "idle" as const };
   return {
-    phase: state.phase, id: state.id,
-    received: state.phase === "uploading" ? (await existsOrNull(() => stat(files(root).archive)))?.size ?? 0 : config.bytes,
+    phase: state.phase, id: state.id, bytes: archive.bytes,
+    received: state.phase === "uploading" ? (await existsOrNull(() => stat(files(root).archive)))?.size ?? 0 : archive.bytes,
     documentsVerified: state.documentsVerified, tablesCount: state.tablesCount, reason: state.reason,
   };
 }
 
-export async function startDeviceRestore(config: Config, actorId: number, size: number) {
-  if (size !== config.bytes) throw new DeviceRestoreError(422, "حجم الملف لا يطابق النسخة المعتمدة لهذه البروفة.");
+// Check only the existing isolated target; never drop, switch, or repurpose it.
+async function assertReadyDeviceRestoreTarget(config: Config) {
+  type TargetReadiness = { occupied: boolean; elevated: boolean; canBuildSchema: boolean };
+  let client: Client | undefined;
+  let target: TargetReadiness | undefined;
+  try {
+    client = new Client({
+      ...restoreClientConfigFor(config.url, config.tls),
+      connectionTimeoutMillis: 5000,
+      query_timeout: 5000,
+    });
+    await client.connect();
+    const result = await client.query<TargetReadiness>(`
+      SELECT EXISTS (
+        SELECT 1 FROM pg_namespace n WHERE n.nspname NOT IN ('public','information_schema')
+          AND n.nspname !~ '^pg_'
+        UNION ALL
+        SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'
+        UNION ALL
+        SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'
+                ) AS occupied, (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls
+        OR EXISTS (SELECT 1 FROM pg_auth_members WHERE member = pg_roles.oid)
+        FROM pg_roles WHERE rolname=current_user) AS elevated,
+        EXISTS (SELECT 1 FROM pg_namespace p
+          WHERE p.nspname = 'public'
+            AND has_schema_privilege(current_user, p.oid, 'USAGE')
+            AND has_schema_privilege(current_user, p.oid, 'CREATE')) AS "canBuildSchema"`);
+    target = result.rows[0];
+  } catch {
+    // Do not expose endpoint, connection details, role names or server errors.
+    throw new DeviceRestoreError(503, "تعذّر التحقق من قاعدة الاستعادة المعزولة. راجع إعداد الاتصال مع مشغّل البيئة.");
+  } finally {
+    await client?.end().catch(() => {});
+  }
+  if (typeof target?.occupied !== "boolean" || typeof target.elevated !== "boolean" ||
+      typeof target.canBuildSchema !== "boolean") {
+    throw new DeviceRestoreError(503, "تعذّر التحقق من جاهزية قاعدة الاستعادة المعزولة.");
+  }
+  if (target.occupied) {
+    throw new DeviceRestoreError(409, "قاعدة الاستعادة المعزولة ليست فارغة. يلزم تجهيز هدف فارغ آخر.");
+  }
+  if (target.elevated) {
+    throw new DeviceRestoreError(409, "حساب الاستعادة غير محدود الصلاحيات. يلزم حساب مخصص محدود.");
+  }
+  // Migrations build the application schema in public before backup rows are replayed.
+  if (!target.canBuildSchema) {
+    throw new DeviceRestoreError(409, "حساب الاستعادة لا يستطيع إنشاء مخطط البرنامج في القاعدة المعزولة.");
+  }
+}
+
+export async function startDeviceRestore(config: Config, actorId: number, size: number, proofText?: unknown) {
+  const selected = selectArchive(config, size, proofText);
   const root = await privateRestoreRoot(config);
   return underLock(root, async () => {
     const current = await readState(root);
     if (current?.phase === "restoring" || current?.phase === "complete" || current?.phase === "failed") {
       throw new DeviceRestoreError(409, "هدف الاستعادة مستخدم. يلزم هدف معزول فارغ للبروفة التالية.");
     }
-    if (current && (current.actorId !== actorId || current.archiveSha256 !== config.digest)) {
-      throw new DeviceRestoreError(409, "هناك رفع سابق يحتاج تنظيفًا من مشغّل البيئة.");
+    if (current && (current.actorId !== actorId || current.archiveSha256 !== selected.digest ||
+      !authorizedArchive(config, current) ||
+      JSON.stringify(current.proof) !== JSON.stringify("proof" in selected ? selected.proof : undefined))) {
+      throw new DeviceRestoreError(409, "ألغِ الرفع السابق للبدء بملف مختلف، أو راجع مشغّل البيئة.");
     }
+    // Reject unreadiness before the browser can send the first archive chunk.
+    await assertReadyDeviceRestoreTarget(config);
     if (!current) {
       // Never adopt untracked upload bytes left by a stopped worker.
       await existsOrNull(() => unlink(files(root).archive));
-      await save(root, { phase: "uploading", id: randomUUID(), actorId, archiveSha256: config.digest, updatedAt: now() });
+      await save(root, { phase: "uploading", id: randomUUID(), actorId, archiveSha256: selected.digest, updatedAt: now(),
+        ...("proof" in selected ? { proof: selected.proof } : {}) });
     }
     return deviceRestoreStatus(config, actorId);
   });
@@ -98,21 +187,22 @@ export async function startDeviceRestore(config: Config, actorId: number, size: 
 
 async function uploadState(config: Config, root: string, actorId: number, id: string) {
   const state = await readState(root);
-  if (state?.phase !== "uploading" || state.id !== id ||
-      state.actorId !== actorId || state.archiveSha256 !== config.digest) {
+  if (state?.phase !== "uploading" || state.id !== id || state.actorId !== actorId) {
     throw new DeviceRestoreError(409, "طلب الرفع لم يعد صالحًا. حدّث الصفحة.");
   }
-  return state;
+  const selected = authorizedArchive(config, state);
+  if (!selected) throw new DeviceRestoreError(409, "انتهى اعتماد طلب الرفع.");
+  return { state, selected };
 }
 
 export async function sendDeviceRestoreChunk(config: Config, actorId: number, id: string, offset: number, bytes: Buffer) {
-  if (!Number.isSafeInteger(offset) || offset < 0 || offset % DEVICE_RESTORE_CHUNK_BYTES !== 0 ||
-      offset >= config.bytes || bytes.length !== Math.min(DEVICE_RESTORE_CHUNK_BYTES, config.bytes - offset)) {
-    throw new DeviceRestoreError(400, "جزء الرفع غير مكتمل أو في غير موضعه.");
-  }
   const root = await privateRestoreRoot(config);
   return underLock(root, async () => {
-    await uploadState(config, root, actorId, id);
+    const { selected } = await uploadState(config, root, actorId, id);
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset % DEVICE_RESTORE_CHUNK_BYTES !== 0 ||
+        offset >= selected.bytes || bytes.length !== Math.min(DEVICE_RESTORE_CHUNK_BYTES, selected.bytes - offset)) {
+      throw new DeviceRestoreError(400, "جزء الرفع غير مكتمل أو في غير موضعه.");
+    }
     const f = await open(files(root).archive, "a", 0o600);
     try {
       const size = (await f.stat()).size;
@@ -137,15 +227,15 @@ export async function cancelDeviceRestoreUpload(config: Config, actorId: number,
 export async function runDeviceRestore(config: Config, actorId: number, id: string, reassertOwner: () => Promise<void>) {
   const root = await privateRestoreRoot(config);
   return underLock(root, async () => {
-    const current = await uploadState(config, root, actorId, id);
+    const { state: current, selected } = await uploadState(config, root, actorId, id);
     const { archive } = files(root);
-    if ((await existsOrNull(() => stat(archive)))?.size !== config.bytes) {
+    if ((await existsOrNull(() => stat(archive)))?.size !== selected.bytes) {
       throw new DeviceRestoreError(409, "لم يكتمل رفع النسخة.");
     }
     const hash = createHash("sha256");
     for await (const block of createReadStream(archive)) hash.update(block);
     // Internal manifest hashes are not an authorization to execute backup SQL.
-    if (hash.digest("hex") !== config.digest) {
+    if (hash.digest("hex") !== selected.digest) {
       await unlink(archive);
       throw new DeviceRestoreError(422, "البصمة لا تطابق النسخة المعتمدة. لم تُلمس قاعدة الاستعادة.");
     }
@@ -153,26 +243,8 @@ export async function runDeviceRestore(config: Config, actorId: number, id: stri
     const stagingDir = path.join(root, `documents-${current.id}`);
     await save(root, { ...current, phase: "restoring", updatedAt: now() });
     try {
-      // Read-only preflight: target must be a separate empty database, without
-      // existing user schemas/objects. Never drop, switch, or repurpose a target.
-      const client = new Client(restoreClientConfigFor(config.url, config.tls));
-      try {
-        await client.connect();
-        const result = await client.query<{ occupied: boolean; elevated: boolean }>(`
-          SELECT EXISTS (
-            SELECT 1 FROM pg_namespace n WHERE n.nspname NOT IN ('public','information_schema')
-              AND n.nspname !~ '^pg_'
-            UNION ALL
-            SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'
-            UNION ALL
-            SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'
-                    ) AS occupied, (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls
-            OR EXISTS (SELECT 1 FROM pg_auth_members WHERE member = pg_roles.oid)
-            FROM pg_roles WHERE rolname=current_user) AS elevated`);
-        if (!result.rows[0] || result.rows[0].occupied || result.rows[0].elevated) {
-          throw new DeviceRestoreError(409, "الهدف ليس قاعدة فارغة بحساب مخصص محدود الصلاحيات.");
-        }
-      } finally { await client.end().catch(() => {}); }
+      // Check again immediately before importing; conditions may have changed during upload.
+      await assertReadyDeviceRestoreTarget(config);
       await mkdir(stagingDir, { mode: 0o700 });
       await chmod(stagingDir, 0o700);
       const result = await stagedRestore({

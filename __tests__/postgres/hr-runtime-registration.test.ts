@@ -1,3 +1,5 @@
+import { RADIOLOGY_REQUESTS_SQL } from "../../lib/clinical-issuance-schema";
+import { PRESCRIPTION_DOCTOR_SNAPSHOT_SQL } from "../../lib/clinical-issuance-schema";
 import { STUDIO_NUMBERING_HANDOFF_SQL } from "../../lib/studio-numbering-handoff-schema";
 import { SUPPLIER_ADVANCES_AND_OPENING_IMPORT_SQL } from "../../lib/supplier-advances-and-opening-import-schema";
 import { OWNER_SETUP_TOKENS_SQL } from "../../lib/owner-setup-schema";
@@ -98,6 +100,8 @@ it('runtime registers exact additive contracts without fabricating facts, receip
     { version: "0106", name: "owner_setup_tokens", checksum: createHash("sha256").update(OWNER_SETUP_TOKENS_SQL).digest("hex") },
     { version: "0107", name: "hr_person_identity_and_lifecycle", checksum: createHash("sha256").update(HR_PERSON_IDENTITY_AND_LIFECYCLE_SQL).digest("hex") },
     { version: "0108", name: "lab_operations_custody_and_agreements", checksum: createHash("sha256").update(LAB_OPERATIONS_CUSTODY_AND_AGREEMENTS_SQL).digest("hex") },
+    { version: "0109", name: "prescription_doctor_snapshot", checksum: createHash("sha256").update(PRESCRIPTION_DOCTOR_SNAPSHOT_SQL).digest("hex") },
+    { version: "0110", name: "radiology_requests", checksum: createHash("sha256").update(RADIOLOGY_REQUESTS_SQL).digest("hex") },
   ].map(file => ({ version: file.version, name: file.name, checksum: file.checksum, adopted: false })));
   for (const table of ['hr_effective_streams', 'hr_effective_revisions', 'hr_temporal_write_receipts', 'hr_staff', 'hr_settings', 'inventory_purchase_receipts']) {
     expect((await fixture.source.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n, table).toBe(0);

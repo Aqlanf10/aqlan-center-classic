@@ -94,6 +94,7 @@ const pageRows = `
 /print/plan/[id]|money handling; plan ID|treatment plan
 /print/post-op/[id]|patient access|postoperative instructions
 /print/prescription/[id]|administrator or doctor and patient access|prescription
+/print/radiology/[id]|legacy administrator or doctor with access to the order patient|patient name and file number, requested study, radiology center, issue date and prescribing doctor snapshot
 /print/receipt/[id]|payments.view and print-own or print-all in patient scope, or protected owner; legacy explicit receipt grant; reception limited to own receipts|receipt amount, currency and provenance
 /print/referral/[id]|administrator or doctor and patient access|referral document
 /print/report|report-specific role and finance access|selected report fields

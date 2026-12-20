@@ -86,7 +86,7 @@ import { parseExpenseRequest, refusalStatus, type ParseResult } from "./expense-
 import { isPartyKind, type PartyKind } from "./expenses";
 import { putFile, readFileByKey, storageStatus } from "./files";
 import { LAB_BALANCE_VIEW, projectLabBalanceOverview } from "./lab-balance-overview";
-import { detectLabAppointmentMismatches } from "./lab-reconciliation";
+import { detectLabAppointmentMismatches, parseLabReconciliationParty } from "./lab-reconciliation";
 import { contentMatchesMimeType, SIGNATURE_MISMATCH_MESSAGE } from "./magic-bytes";
 import { CLINIC_BASE_CURRENCY, isCurrency, parseAmount, type Currency } from "./money";
 import { addDays, clinicDateString } from "./schedule";
@@ -1406,11 +1406,12 @@ export async function readCanonicalLabReconciliation(session: VerifiedDurableSes
     }, { errorPrefix: "STAFF_READ", maxBytes: MAX_BYTES });
   }
 
-  const partyIdParam = searchParams.get("partyId");
-  const targetPartyId = partyIdParam ? positiveId(partyIdParam) : null;
+  const selection = parseLabReconciliationParty(searchParams);
 
   return runCanonicalReadSnapshot(session, "finance.reconciliation.view", async (query, scope) => {
     if (scope.patientScope.kind === "none") throw new Error("STAFF_OPERATION_RECORD_SCOPE_DENIED");
+    if ("error" in selection) throw badRequest("invalid_party", selection.error);
+    const targetPartyId = selection.partyId;
     const scopeDoctorId = scope.patientScope.kind === "own" ? scope.patientScope.clinicianPartyId : null;
     const canViewCosts = scope.granted("finance.cost-prices.view");
     const todayStr = clinicDateString(new Date(), CLINIC_TIME_ZONE);
@@ -1435,7 +1436,7 @@ export async function readCanonicalLabReconciliation(session: VerifiedDurableSes
     const upcomingAppts = [...todayAppts, ...tomorrowAppts, ...afterAppts];
     const risks = detectLabAppointmentMismatches(upcomingAppts, allOrders, todayStr);
 
-    if (targetPartyId) {
+    if (targetPartyId !== null) {
       const party = labParties.find((p) => p.id === targetPartyId);
       if (!party) throw notFound("lab_not_found", "المختبر غير موجود.");
       const partyOrders = allOrders.filter((o) => o.partyId === targetPartyId || o.labName === party.name);

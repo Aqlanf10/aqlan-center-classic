@@ -64,12 +64,12 @@ afterAll(async () => {
 }, 60_000);
 
 describe("M5 Representative Load Cutover, 7000-Numbering Restore, and Rollback Rehearsal (PG18)", () => {
-  it("migrates 0001–0108, loads 250 synthetic patients + finance/ortho/inventory, times full SQL backup/restore, preserves 7000 numbering, and verifies B2 cutover + rollback", async () => {
+  it("migrates 0001–0110, loads 250 synthetic patients + finance/ortho/inventory, times full SQL backup/restore, preserves 7000 numbering, and verifies B2 cutover + rollback", async () => {
     const migRows = await fixture.source.query<{ version: string }>(
       "SELECT version FROM schema_migrations ORDER BY version",
     );
-    expect(migRows.rows).toHaveLength(89);
-    expect(migRows.rows.at(-1)?.version).toBe("0108");
+    expect(migRows.rows).toHaveLength(91);
+    expect(migRows.rows.at(-1)?.version).toBe("0110");
 
     // Seed owner + admin + doctor accounts on source
     const passHash = await hashPassword("syn-m5-password-2026");

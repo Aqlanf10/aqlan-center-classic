@@ -101,7 +101,7 @@ it("serializes numbered/runtime racers and retries idempotently on a populated 0
   const competitor = new Pool({ connectionString: pool.options.connectionString!, ssl: false });
   try {
     const [runtime, numbered] = await Promise.all([applyRuntimeMigrationFiles(pool, [index]), migrate(competitor, { apply: true, files })]);
-    expect([...runtime, ...numbered.appliedVersions].sort()).toEqual(["0066", "0067", "0068", "0069", "0074", "0078", "0079", "0080", "0081", "0082", "0083", "0084", "0085", "0086", "0087", "0089", "0095", "0096", "0097", "0098", "0099","0100","0101","0102", "0103", "0104", "0105", "0106", "0107", "0108"]);
+    expect([...runtime, ...numbered.appliedVersions].sort()).toEqual(["0066", "0067", "0068", "0069", "0074", "0078", "0079", "0080", "0081", "0082", "0083", "0084", "0085", "0086", "0087", "0089", "0095", "0096", "0097", "0098", "0099","0100","0101","0102", "0103", "0104", "0105", "0106", "0107", "0108", "0109", "0110"]);
   } finally { await competitor.end(); }
   const oid = (await pool.query("SELECT 'appointments_patient_history_idx'::regclass::oid AS oid")).rows;
   expect(await applyRuntimeMigrationFiles(pool, [index])).toEqual([]);

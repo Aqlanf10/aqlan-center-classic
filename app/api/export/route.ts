@@ -22,8 +22,9 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  * جداول التصدير.
  *
  * الاستعلامات مكتوبة هنا بأسماء أعمدة عربية لا مشتقّة من الجداول آليًا: ملفٌ برؤوس
- * `base_amount_minor` لا يقرأه صاحب العيادة ولا محاسبه. والمبالغ تُقسم على وحدتها
- * الصغرى في الاستعلام نفسه فتظهر أرقامًا كما تُكتب.
+ * `base_amount_minor` لا يقرأه صاحب العيادة ولا محاسبه.
+ * نُخرج اليوم التقويمي نصًا قبل أن يحوّله برنامج تشغيل PostgreSQL إلى منتصف
+ * الليل بتوقيت الخادم ثم ينقله التحويل إلى UTC إلى يوم مختلف.
  */
 const TABLES: Record<string, {
   label: string;
@@ -44,7 +45,7 @@ const TABLES: Record<string, {
     label: "المرضى",
     headers: ["رقم الملف", "الاسم", "الجوال", "رقم بديل", "الجنس", "سنة الميلاد", "العنوان", "تنبيه طبي", "ملاحظة", "تاريخ التسجيل"],
     sql: `SELECT patient_number, full_name, phone, alt_phone, gender, birth_year, address,
-                 medical_alert, note, (created_at AT TIME ZONE $1)::date
+                 medical_alert, note, to_char(created_at AT TIME ZONE $1, 'YYYY-MM-DD') AS registered_date
             FROM patients ORDER BY id`,
     dated: false,
     tz: true,
@@ -52,7 +53,7 @@ const TABLES: Record<string, {
   appointments: {
     label: "المواعيد",
     headers: ["رقم الموعد", "المريض", "الجوال", "التاريخ", "الوقت", "المدة", "الحالة", "ملاحظة"],
-    sql: `SELECT a.id, p.full_name, p.phone, a.scheduled_date, a.scheduled_time,
+    sql: `SELECT a.id, p.full_name, p.phone, to_char(a.scheduled_date, 'YYYY-MM-DD') AS scheduled_date, a.scheduled_time,
                  a.duration_minutes, a.status, a.note
             FROM appointments a JOIN patients p ON p.id = a.patient_id
            WHERE a.scheduled_date BETWEEN $1::date AND $2::date
@@ -75,7 +76,7 @@ const TABLES: Record<string, {
   invoices: {
     label: "الفواتير",
     headers: ["رقم الفاتورة", "المريض", "التاريخ", "الإجمالي", "الخصم", "الصافي", "الحالة", "أنشأها"],
-    sql: `SELECT i.invoice_number, p.full_name, (i.created_at AT TIME ZONE $1)::date,
+    sql: `SELECT i.invoice_number, p.full_name, to_char(i.created_at AT TIME ZONE $1, 'YYYY-MM-DD') AS invoice_date,
                  i.total_minor, i.discount_minor,
                  GREATEST(0, i.total_minor - i.discount_minor), i.status, i.created_by
             FROM invoices i JOIN patients p ON p.id = i.patient_id
@@ -87,7 +88,7 @@ const TABLES: Record<string, {
   invoice_items: {
     label: "بنود الفواتير",
     headers: ["رقم الفاتورة", "المريض", "التاريخ", "البند", "الكمية", "سعر الوحدة", "الإجمالي", "الطبيب"],
-    sql: `SELECT i.invoice_number, p.full_name, (i.created_at AT TIME ZONE $1)::date,
+    sql: `SELECT i.invoice_number, p.full_name, to_char(i.created_at AT TIME ZONE $1, 'YYYY-MM-DD') AS invoice_date,
                  it.description, it.quantity, it.unit_price_minor, it.total_minor, d.name
             FROM invoice_items it
             JOIN invoices i ON i.id = it.invoice_id
@@ -101,7 +102,7 @@ const TABLES: Record<string, {
   payments: {
     label: "سندات القبض",
     headers: ["رقم السند", "النوع", "المريض", "التاريخ", "المبلغ", "العملة", "سعر الصرف", "المكافئ", "الطريقة", "المستلم", "ملاحظة"],
-    sql: `SELECT y.receipt_number, y.kind, p.full_name, (y.created_at AT TIME ZONE $1)::date,
+    sql: `SELECT y.receipt_number, y.kind, p.full_name, to_char(y.created_at AT TIME ZONE $1, 'YYYY-MM-DD') AS payment_date,
                  y.amount_minor, y.currency, y.exchange_rate, y.base_amount_minor,
                  y.method, y.created_by, y.note
             FROM payments y JOIN patients p ON p.id = y.patient_id
@@ -114,7 +115,7 @@ const TABLES: Record<string, {
     label: "سندات الصرف",
     headers: ["رقم السند", "البند", "الجهة", "التاريخ", "المبلغ", "العملة", "سعر الصرف", "المكافئ", "الصارف", "بيان"],
     sql: `SELECT e.voucher_number, e.category, COALESCE(t.name, e.payee_text),
-                 (e.created_at AT TIME ZONE $1)::date, e.amount_minor, e.currency,
+                 to_char(e.created_at AT TIME ZONE $1, 'YYYY-MM-DD') AS expense_date, e.amount_minor, e.currency,
                  e.exchange_rate, e.base_amount_minor, e.created_by, e.note
             FROM expenses e LEFT JOIN parties t ON t.id = e.party_id
            WHERE (e.created_at AT TIME ZONE $1)::date BETWEEN $2::date AND $3::date
@@ -125,8 +126,10 @@ const TABLES: Record<string, {
   payables: {
     label: "الالتزامات",
     headers: ["الجهة", "البند", "البيان", "التاريخ", "المبلغ الأصلي", "المبلغ الفعلي", "العملة", "المكافئ الفعلي", "تاريخ الاستحقاق"],
-    sql: `SELECT t.name, b.category, b.description, (b.created_at AT TIME ZONE $1)::date,
-                 b.amount_minor, ${payableAmountSql("b")}, b.currency, ${payableBaseAmountSql("b")}, b.due_date
+    sql: `SELECT t.name, b.category, b.description, to_char(b.created_at AT TIME ZONE $1, 'YYYY-MM-DD') AS payable_date,
+                 b.amount_minor, ${payableAmountSql("b")} AS effective_minor, b.currency,
+                 ${payableBaseAmountSql("b")} AS effective_base_minor,
+                 to_char(b.due_date, 'YYYY-MM-DD') AS due_date
             FROM payables b JOIN parties t ON t.id = b.party_id
            WHERE (b.created_at AT TIME ZONE $1)::date BETWEEN $2::date AND $3::date
            ORDER BY b.id`,
@@ -137,7 +140,7 @@ const TABLES: Record<string, {
     label: "الأرصدة الافتتاحية",
     headers: ["رقم الملف", "المريض", "الجوال", "المبلغ", "العملة", "تاريخ الرصيد", "ملاحظة", "أدخله"],
     sql: `SELECT p.patient_number, p.full_name, p.phone, o.amount_minor, o.currency,
-                 o.as_of_date, o.note, o.created_by
+                 to_char(o.as_of_date, 'YYYY-MM-DD') AS as_of_date, o.note, o.created_by
             FROM patient_opening_balances o JOIN patients p ON p.id = o.patient_id
            WHERE o.as_of_date BETWEEN $1::date AND $2::date
            ORDER BY o.currency, o.amount_minor DESC`,
@@ -147,7 +150,8 @@ const TABLES: Record<string, {
   lab_orders: {
     label: "أعمال المختبر",
     headers: ["المريض", "المختبر", "نوع العمل", "التفاصيل", "أُرسل", "الاستحقاق", "الحالة", "التكلفة", "العملة"],
-    sql: `SELECT p.full_name, l.lab_name, l.work_type, l.details, l.sent_date, l.due_date,
+    sql: `SELECT p.full_name, l.lab_name, l.work_type, l.details,
+                 to_char(l.sent_date, 'YYYY-MM-DD') AS sent_date, to_char(l.due_date, 'YYYY-MM-DD') AS due_date,
                  l.status, l.cost_minor, l.cost_currency
             FROM lab_orders l JOIN patients p ON p.id = l.patient_id
            WHERE l.sent_date BETWEEN $1::date AND $2::date

@@ -608,6 +608,13 @@ describe("تصحيح ٢ (البوابة نفسها) — فحص عقد البيئ
 });
 
 describe("تصحيح ٣ — البوابة الكاملة تحمل بوابات الأمان الأساسية كلها بترتيب CI", () => {
+  it("checks its own parity before the full CI suite", () => {
+    expect(packageJson.scripts?.["ci:fast"]?.split(/\s+/)).toContain("__tests__/environment-parity.test.ts");
+    expect(REQUIRED_CI_GATES.slice(0, 3)).toEqual([
+      "npm run ci:fast", "npm run ci:audit", "npm run ci:scan:body",
+    ]);
+  });
+
   it("REQUIRED_CI_GATES تشمل الآن عقد المخطط وبيان خط الأساس (توليدًا وتحققًا)", () => {
     expect(REQUIRED_CI_GATES).toEqual(expect.arrayContaining([
       "npm run schema:contract",
@@ -631,8 +638,9 @@ describe("تصحيح ٣ — البوابة الكاملة تحمل بوابات 
       match[1], ciYaml.slice(match.index!, jobMarkers[index + 1]?.index ?? ciYaml.length),
     ]));
     const jobGates: Record<string, readonly string[]> = {
-      quality: ["npm run typecheck", "npm run lint", "npm run scan:money", "npm test",
-        "npm run ci:audit", "npm run ci:scan:body", "npm run build", "npm run build:preflight"],
+      quality: ["npm run ci:fast", "npm run ci:audit", "npm run ci:scan:body",
+        "npm run typecheck", "npm run lint", "npm run scan:money", "npm test",
+        "npm run build", "npm run build:preflight"],
       postgres_integration: ["npm run test:postgres", "npm run schema:contract",
         "npm run schema:contract:verify", "npm run schema:ownership:verify",
         "npm run verify:ci", "npm run db:baseline:manifest", "npm run db:baseline:manifest:verify"],
@@ -719,7 +727,7 @@ describe("التصحيح النهائي — بوابة انحراف عقد ال�
 
   it("البوابة الكاملة: 18 خطوة تشمل فحص طباعة العقد وأداة المخطط للقراءة فقط — والانحراف والتوصيف قبل الرحلات", async () => {
     const { FULL_GATE_STEPS } = await import("../scripts/verify-full.mjs");
-    expect(FULL_GATE_STEPS).toHaveLength(18);
+    expect(FULL_GATE_STEPS).toHaveLength(19);
     expect(REQUIRED_CI_GATES).toContain("npm run test:contract-print");
     // (P-01) حارس تجميع المال خطوةٌ إلزامية بعد التنقيط — كما في CI.
     const commands = FULL_GATE_STEPS.map((step) => step.command.join(" "));

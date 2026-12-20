@@ -175,6 +175,12 @@ async function fixture(width: number) {
       if (target === prefix + "/historical-documents") { await json(route, { documents: [] }); return; }
       if (target === prefix + "/debt-repayments") { await json(route, { patientId: id, arrangements: [], targets: [] }); return; }
       if (target === prefix + "/documents") { await json(route, { documents: [], storageReady: false, storageMessage: null }); return; }
+      // Remounting Account intentionally visits Files. Its independent radiology
+      // history may read only this patient's empty fixture, with no issue grant.
+      // Do not admit this request from Account or exempt it from assertQuiet.
+      if (target === prefix + "/radiology" && request.frame().url() === `${baseUrl}/patients/${id}?tab=files`) {
+        await json(route, { canIssue: false, requestScope: null, orders: [] }); return;
+      }
       if (target === `/api/visits/readiness?patientId=${id}`) { await json(route, { visit: null }); return; }
     }
     if (["/api/services", "/api/visits", "/api/booking-requests?status=new"].includes(target)) { await json(route, []); return; }

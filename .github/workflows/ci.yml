@@ -95,41 +95,22 @@ jobs:
       - name: Verify environment contract
         run: npm run verify:environment
 
-      - name: Typecheck
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: npm run typecheck
-
-      # Phase 1A introduced ESLint primarily as a correctness guardrail
-      # (not a formatting campaign). Keep it mandatory in CI so hook-rule
-      # regressions cannot pass typecheck/build unnoticed.
-      - name: Lint
-        run: npm run lint
-
-      # (P-01) حارس تجميع المال — لا جمع عبر العملات في كود المنتج: أي SUM
-      # على أعمدة المال بلا بعد العملة يفشل البناء (انحدار P0-1).
-      - name: Money aggregation guard
-        run: npm run scan:money
-
-      - name: Unit tests
-        run: npm test -- --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ runner.temp }}/unit-counts.json
-
-      - name: Publish unit test counts
-        if: always()
-        run: |
-          report="${{ runner.temp }}/unit-counts.json"
-          if test -f "$report"; then node scripts/ci-test-counts.mjs "$report" unit; fi
+      # Check lockfile, migration and route contracts before the full suite.
+      # These tests also remain in the ordinary unit suite.
+      - name: Fast integration contracts
+        run: npm run ci:fast
 
       - name: Dependency audit
+        id: dependency_audit
         # Preserve complete raw reports. Only the exact reviewed braces advisory
         # may receive a disposition after independent fail-closed verification;
         # every other advisory, malformed report or failed lookup blocks.
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node --import tsx scripts/ci-audit.mjs
+        run: npm run ci:audit
 
       - name: Upload exact dependency audit evidence
-        if: always()
+        if: always() && (steps.dependency_audit.outcome == 'success' || steps.dependency_audit.outcome == 'failure')
         uses: actions/upload-artifact@v4
         with:
           name: scoped-dependency-audit
@@ -161,6 +142,31 @@ jobs:
       # خام في app/api يفشل البناء؛ كل القراءة عبر readJsonBody المحدود (S8).
       - name: Raw body parser scanner
         run: npm run ci:scan:body
+
+      - name: Typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run typecheck
+
+      # Phase 1A introduced ESLint primarily as a correctness guardrail
+      # (not a formatting campaign). Keep it mandatory in CI so hook-rule
+      # regressions cannot pass typecheck/build unnoticed.
+      - name: Lint
+        run: npm run lint
+
+      # (P-01) حارس تجميع المال — لا جمع عبر العملات في كود المنتج: أي SUM
+      # على أعمدة المال بلا بعد العملة يفشل البناء (انحدار P0-1).
+      - name: Money aggregation guard
+        run: npm run scan:money
+
+      - name: Unit tests
+        run: npm test -- --reporter=default --reporter=github-actions --reporter=json --outputFile.json=${{ runner.temp }}/unit-counts.json
+
+      - name: Publish unit test counts
+        if: always()
+        run: |
+          report="${{ runner.temp }}/unit-counts.json"
+          if test -f "$report"; then node scripts/ci-test-counts.mjs "$report" unit; fi
 
       - name: Production build
         env:
@@ -265,6 +271,18 @@ jobs:
             if (Number(r.rows[0].server_version_num) !== 180006) throw new Error('PostgreSQL 18.6 required');
           } finally { await c.end(); }
           NODE
+      - name: Fast PostgreSQL schema, radiology, prescription and backup contracts
+        if: matrix.shard == 1
+        env:
+          SCHEMA_OWNERSHIP_SOURCE_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: >-
+          npm run test:postgres --
+          __tests__/postgres/schema-ownership.test.ts
+          __tests__/postgres/schema-fingerprint.test.ts
+          __tests__/postgres/radiology-requests.test.ts
+          __tests__/postgres/prescription-snapshot.test.ts
+          __tests__/postgres/device-backup-restore.test.ts
+
       - name: Build the Railway Dockerfile to its final runner image
         if: matrix.shard == 2
         run: |
@@ -505,6 +523,13 @@ jobs:
 
       - name: Install PDF text inspection tool
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends poppler-utils
+
+      - name: Fast browser contracts for collections exports and legacy account preview
+        if: matrix.shard == 1
+        run: >-
+          npm run test:security-http --
+          __tests__/security-http/collections-native-currency-ui.test.ts
+          __tests__/security-http/legacy-reconciliation-preview-built-page.test.ts
 
       - name: HTTP security integration tests
         env:

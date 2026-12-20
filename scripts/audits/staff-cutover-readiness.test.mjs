@@ -20,6 +20,19 @@ test('every current route and page names its guard, record scope and projection;
  }
  assert.equal(report.routes.find(r=>r.route==='/manifest.webmanifest').classification,'public-app-manifest');
  assert.equal(report.pages.find(r=>r.route==='/print/receipt/[id]').classification,'private-print');
+ const radiologyPrint=report.pages.find(r=>r.route==='/print/radiology/[id]');
+ assert.equal(radiologyPrint.classification,'private-print');
+ assert.ok(radiologyPrint.guard.pageChecks.includes('canAccessPatient'));
+ for(const method of ['GET','POST']) {
+  const radiology=report.routes.find(r=>r.route==='/api/patients/[id]/radiology'&&r.method===method);
+  assert.equal(radiology.classification,'staff-excluded');
+  assert.deepEqual(radiology.guard,{
+   legacyRoles:['admin','doctor'],canonical:'excluded',requires:[],anyOf:[],
+  });
+  assert.equal(radiology.scope,'patient');
+  assert.match(radiology.reason,/canAccessPatient.*canonical staff envelopes remain refused/i);
+  if(method==='POST') assert.match(radiology.reason,/linked issuing clinician/);
+ }
  assert.equal(report.readiness,'NOT_READY');
 });
 test('baseline has no canonical route readiness; finite domain actions are not route acceptance',()=>{

@@ -1,3 +1,4 @@
+import { quotedCsvCell } from "./csv";
 import { formatAmount, isCurrency, type Currency } from "./money";
 import type { ReportColumn, ReportRow } from "./reports-types";
 
@@ -12,14 +13,9 @@ function cellValue(row: ReportRow, column: ReportColumn, base: Currency): string
 }
 
 export function reportCsv(columns: ReportColumn[], rows: ReportRow[], base: Currency): string {
-  const quote = (text: string) => {
-    // Quoting alone does not stop a spreadsheet evaluating an untrusted formula.
-    const safe = /^[\s]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text) ? `'${text}` : text;
-    return `"${safe.replace(/"/g, '""')}"`;
-  };
   return "\uFEFF" + [
-    columns.map((column) => quote(column.label)).join(","),
-    ...rows.map((row) => columns.map((column) => quote(cellValue(row, column, base))).join(",")),
+    columns.map((column) => quotedCsvCell(column.label)).join(","),
+    ...rows.map((row) => columns.map((column) => quotedCsvCell(cellValue(row, column, base))).join(",")),
   ].join("\r\n");
 }
 

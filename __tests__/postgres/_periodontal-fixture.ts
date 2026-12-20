@@ -8,6 +8,8 @@ import { validatePostgresTestTarget } from "./_safe-target";
 /** Reviewed test-only chain variants. Unknown counts, gaps or production suffixes fail closed. */
 export function periodontalCandidateMigrationVersion(files: readonly { version: string; filename: string }[]): string {
   const orthoInsuranceTail: Record<string, [string, string[]]> = {
+    "0110": ["0110_radiology_requests.sql", ["0109"]],
+    "0109": ["0109_prescription_doctor_snapshot.sql", ["0108"]],
     "0108": ["0108_lab_operations_custody_and_agreements.sql", ["0107"]],
     "0107": ["0107_hr_person_identity_and_lifecycle.sql", ["0106"]],
     "0106": ["0106_owner_setup_tokens.sql", ["0105"]],

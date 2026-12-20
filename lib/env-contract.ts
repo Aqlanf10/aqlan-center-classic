@@ -88,6 +88,9 @@ export const CLINIC_TIME_ZONE_CONTRACT = CLINIC_ZONE_FALLBACK;
  * SCHEMA_CONTRACT_DRIFT) قبل الاستعادة، محليًّا وفي CI.
  */
 export const REQUIRED_CI_GATES: readonly string[] = [
+  "npm run ci:fast",
+  "npm run ci:audit",
+  "npm run ci:scan:body",
   "npm run typecheck",
   "npm run lint",
   // (P-01) حارس تجميع المال — لا جمع عبر العملات في كود المنتج.
@@ -100,8 +103,6 @@ export const REQUIRED_CI_GATES: readonly string[] = [
   "npm run verify:ci",
   "npm run db:baseline:manifest",
   "npm run db:baseline:manifest:verify",
-  "npm run ci:audit",
-  "npm run ci:scan:body",
   "npm run build",
   "npm run build:preflight",
   "npm run test:security-http",

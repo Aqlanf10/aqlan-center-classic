@@ -1589,13 +1589,14 @@ function filteredDebtRows(ctx: ReportContext, asOf: string): DebtBucketRow[] {
   return rows;
 }
 
-function pickPlan(patient: PatientMovement, specialty: string | null): MovementPlan | null {
-  if (patient.plans.length === 0) return null;
+function pickPlan(patient: PatientMovement, specialty: string | null, currency: CurrencyFilter = "all"): MovementPlan | null {
+  const plans = currency === "all" ? patient.plans : patient.plans.filter(plan => plan.currency === currency);
+  if (plans.length === 0) return null;
   if (specialty) {
-    const match = patient.plans.find((plan) => plan.categories.includes(specialty));
+    const match = plans.find((plan) => plan.categories.includes(specialty));
     if (match) return match;
   }
-  return patient.plans[patient.plans.length - 1];
+  return plans[plans.length - 1];
 }
 
 function mainDoctorName(patient: PatientMovement, doctors: Map<number, string>): string {
@@ -2185,8 +2186,9 @@ function debtReport(ctx: ReportContext): ReportResult {
         activityByCurrency.set(payment.settlementCurrency, entry);
       }
 
-      const plan = pickPlan(patient, filters.specialty);
+      const plan = pickPlan(patient, filters.specialty, filters.currency);
       for (const [currency, activity] of activityByCurrency) {
+        if (filters.currency !== "all" && currency !== filters.currency) continue;
         if (activity.billed === 0 && activity.paid === 0) continue;
         // (P-01/D-1) الناشئة داخل الدلو: فواتير العملة − تسوياتها — لا يُقترض من دلوٍ آخر.
         const accrued = activity.billed - activity.paid;
@@ -2226,9 +2228,10 @@ function debtReport(ctx: ReportContext): ReportResult {
       periodLabel: `${formatArabicDate(filters.from)} → ${formatArabicDate(filters.to)}`,
       from: filters.from, to: filters.to, baseCurrency: base,
       kpis: [
-        ...moneyKpis("accrued", "صافي المديونية الناشئة", totalAccruedByCurrency, totalAccruedByCurrency[base] > 0 ? "warn" : "good"),
-        ...moneyKpis("billed", "فواتير الفترة", totalBilledByCurrency),
-        ...moneyKpis("paid", "دفعات الفترة", totalPaidByCurrency, "info"),
+        ...debtKpis(ctx, "accrued", "صافي المديونية الناشئة", totalAccruedByCurrency,
+          totalAccruedByCurrency[filters.currency === "all" ? base : filters.currency] > 0 ? "warn" : "good"),
+        ...debtKpis(ctx, "billed", "فواتير الفترة", totalBilledByCurrency),
+        ...debtKpis(ctx, "paid", "دفعات الفترة", totalPaidByCurrency, "info"),
       ],
       columns: [
         { key: "patientName", label: "المريض", type: "link", patientKey: "patientId" },
@@ -2355,18 +2358,26 @@ function debtReport(ctx: ReportContext): ReportResult {
   };
 }
 
+function debtKpis(
+  { filters, base }: ReportContext, key: string, label: string, amounts: Record<Currency, number>, tone?: KpiItem["tone"],
+) {
+  const { currency } = filters;
+  if (currency === "all") return moneyKpis(key, label, amounts, tone);
+  const suffix = currency === base ? "" : `-${currency}`;
+  return [moneyKpi(key + suffix, suffix ? `${label} (${currency})` : label, amounts[currency], currency, tone)];
+}
+
 /** حركة المديونية الشهرية ضمن حدود الفترة المختارة. */
 function debtMovementReport(ctx: ReportContext): ReportResult {
   const { filters, base, doctors } = ctx;
+  // The opening, activity and closing figures describe the same patients.
+  const patients = ctx.movements.filter(patient =>
+    (!filters.specialty || patientHasSpecialty(patient, filters.specialty))
+    && (!filters.doctorId || patientHasDoctor(patient, filters.doctorId)));
   const currency = filters.currency;
   const visibleCurrencies = currency === "all" ? CURRENCIES : [currency];
   // The report's chart uses the base currency; never show it for another bucket.
   const showBaseChart = currency === "all" || currency === base;
-  const movementKpis = (key: string, label: string, amounts: Record<Currency, number>, tone?: KpiItem["tone"]) => {
-    if (currency === "all") return moneyKpis(key, label, amounts, tone);
-    const suffix = currency === base ? "" : `-${currency}`;
-    return [moneyKpi(key + suffix, suffix ? `${label} (${currency})` : label, amounts[currency], currency, tone)];
-  };
   const firstYear = filters.from.slice(0, 4);
   const lastYear = filters.to.slice(0, 4);
   const spansYears = firstYear !== lastYear;
@@ -2388,9 +2399,7 @@ function debtMovementReport(ctx: ReportContext): ReportResult {
     const newDebtByCurrency = emptyCurrencyRecord();
     const collectedByCurrency = emptyCurrencyRecord();
     const refundsByCurrency = emptyCurrencyRecord();
-    for (const patient of ctx.movements) {
-      if (filters.specialty && !patientHasSpecialty(patient, filters.specialty)) continue;
-      if (filters.doctorId && !patientHasDoctor(patient, filters.doctorId)) continue;
+    for (const patient of patients) {
       for (const invoice of patient.invoices) {
         if (invoice.date >= mFrom && invoice.date <= mTo) newDebtByCurrency[invoice.currency] += invoice.netMinor;
       }
@@ -2400,8 +2409,8 @@ function debtMovementReport(ctx: ReportContext): ReportResult {
         else collectedByCurrency[payment.settlementCurrency] += payment.settlementMinor;
       }
     }
-    const openingByCurrency = balanceAsOf(ctx, addDays(mFrom, -1));
-    const closingByCurrency = balanceAsOf(ctx, mTo);
+    const openingByCurrency = balanceAsOf(patients, addDays(mFrom, -1));
+    const closingByCurrency = balanceAsOf(patients, mTo);
 
     // (P-01/D-1) صفٌّ لكل (شهر × عملة نشطة) — لا عمود يمزج الدلاء.
     for (const currency of visibleCurrencies) {
@@ -2422,8 +2431,8 @@ function debtMovementReport(ctx: ReportContext): ReportResult {
     if (showBaseChart) bars.push({ label: monthLabel, minor: closingByCurrency[base] });
   }
 
-  const periodOpening = balanceAsOf(ctx, addDays(filters.from, -1));
-  const periodClosing = balanceAsOf(ctx, filters.to);
+  const periodOpening = balanceAsOf(patients, addDays(filters.from, -1));
+  const periodClosing = balanceAsOf(patients, filters.to);
   const sumByCurrency = (key: string): Record<Currency, number> => {
     // نجمع داخل الدلو فقط: كل صفٍّ يحمل عملته فتُضاف قيمته إلى دلوها.
     const result = emptyCurrencyRecord();
@@ -2441,11 +2450,11 @@ function debtMovementReport(ctx: ReportContext): ReportResult {
     periodLabel: `${formatArabicDate(filters.from)} → ${formatArabicDate(filters.to)}`,
     from: filters.from, to: filters.to, baseCurrency: base,
     kpis: [
-      ...movementKpis("opening", "مديونية أول الفترة", periodOpening),
-      ...movementKpis("new", "ديون جديدة", sumByCurrency("newDebtMinor"), "warn"),
-      ...movementKpis("collected", "تحصيل ديون", sumByCurrency("collectedMinor"), "good"),
-      ...movementKpis("adj", "تسويات (استردادات)", sumByCurrency("adjustmentsMinor"), "bad"),
-      ...movementKpis("closing", "مديونية آخر الفترة", periodClosing, "warn"),
+      ...debtKpis(ctx, "opening", "مديونية أول الفترة", periodOpening),
+      ...debtKpis(ctx, "new", "ديون جديدة", sumByCurrency("newDebtMinor"), "warn"),
+      ...debtKpis(ctx, "collected", "تحصيل ديون", sumByCurrency("collectedMinor"), "good"),
+      ...debtKpis(ctx, "adj", "تسويات (استردادات)", sumByCurrency("adjustmentsMinor"), "bad"),
+      ...debtKpis(ctx, "closing", "مديونية آخر الفترة", periodClosing, "warn"),
     ],
     monthly: {
       columns: [
@@ -2474,9 +2483,9 @@ function debtMovementReport(ctx: ReportContext): ReportResult {
 }
 
 /** مجموع أرصدة المرضى (الموجبة فقط) بتاريخ معيّن — داخل كل دلو على حدة. */
-function balanceAsOf(ctx: ReportContext, date: string): Record<Currency, number> {
+function balanceAsOf(patients: readonly PatientMovement[], date: string): Record<Currency, number> {
   const result = emptyCurrencyRecord();
-  for (const patient of ctx.movements) {
+  for (const patient of patients) {
     const balances = balancesByCurrencyAt(patient, date);
     for (const currency of CURRENCIES) {
       result[currency] += Math.max(0, balances[currency]);

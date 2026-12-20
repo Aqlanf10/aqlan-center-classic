@@ -207,9 +207,10 @@ function OwnerTaskPanel({session,pending,onPending}:{session:SessionInfo|null;pe
   return (
     <section aria-label="المهام">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex rounded-xl bg-white p-1 shadow-card">
+        <div className="flex rounded-xl bg-white p-1 shadow-card" role="group" aria-label="نطاق المهام">
           <button
             onClick={() => setScope("mine")}
+            aria-pressed={scope === "mine"}
             className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${scope === "mine" ? "bg-navy-800 text-white" : "text-navy-700"}`}
           >
             مهامي
@@ -217,6 +218,7 @@ function OwnerTaskPanel({session,pending,onPending}:{session:SessionInfo|null;pe
           {oversight && (
             <button
               onClick={() => setScope("team")}
+              aria-pressed={scope === "team"}
               className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${scope === "team" ? "bg-navy-800 text-white" : "text-navy-700"}`}
             >
               متابعة الفريق

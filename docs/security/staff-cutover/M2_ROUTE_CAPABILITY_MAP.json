@@ -5229,6 +5229,38 @@
   "note": "Slice 45: independent clinical.visits.document and current patient scope after patient lock, locked responsibility, optional same-patient visible case/native link locked NOWAIT. Hidden/foreign case is indistinguishable from missing even under contention. Original problem insertion and atomic audit on one connection; minimal acknowledgment, no assignment/status/finance change or rich postcommit reader. No silent clinical truncation, automatic replay, permanent request receipt or fabricated duplicate suppression."
  },
  {
+  "route": "/api/patients/[id]/radiology",
+  "method": "GET",
+  "legacyRoles": [
+   "admin",
+   "doctor"
+  ],
+  "need": [],
+  "anyOf": [],
+  "scope": "patient",
+  "status": "excluded",
+  "note": "Excluded from canonical admission for this release. Legacy active administrator or doctor, with canAccessPatient; canonical staff envelopes remain refused.",
+  "projection": {
+   "legacy": "Patient-scoped list of radiology orders, issuance eligibility, and the account scope only for eligible issuers."
+  }
+ },
+ {
+  "route": "/api/patients/[id]/radiology",
+  "method": "POST",
+  "legacyRoles": [
+   "admin",
+   "doctor"
+  ],
+  "need": [],
+  "anyOf": [],
+  "scope": "patient",
+  "status": "excluded",
+  "note": "Excluded from canonical admission for this release. Legacy active administrator or doctor with canAccessPatient and an eligible linked issuing clinician; canonical staff envelopes remain refused.",
+  "projection": {
+   "legacy": "Issued patient-scoped order or an idempotent replay; no canonical capability granted."
+  }
+ },
+ {
   "route": "/api/patients/[id]/referrals",
   "method": "GET",
   "legacyRoles": [

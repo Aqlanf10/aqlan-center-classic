@@ -3,6 +3,7 @@ import {
   balanceText,
   collectedBase,
   countDifference,
+  formatAmount,
   formatMoney,
   invoiceNet,
   parseAmount,
@@ -14,6 +15,35 @@ import {
 } from "../lib/money";
 
 describe("قراءة المبالغ وكتابتها", () => {
+  it("rounds decimal digits once, including Arabic input and grouped amounts", () => {
+    expect(parseAmount("1.005", "USD")).toBe(101);
+    expect(parseAmount("١٬٢٣٤٫٥٦٥", "SAR")).toBe(123457);
+    expect(parseAmount("۱۲،۵", "YER")).toBe(13);
+    expect(parseAmount("12 500", "YER")).toBe(12500);
+    expect(parseAmount("1_234.99", "USD")).toBe(123499);
+    expect(parseAmount(".005", "SAR")).toBe(1);
+    expect(parseAmount("0.4999999999999999999", "YER")).toBe(0);
+    for (const text of ["12,50", "١٢٬٥", "1.234,50", "1,,234", "1,234٬500", "1 2", "1_2", "1٫2.3", "+1", "-1"]) {
+      expect(parseAmount(text, "USD"), text).toBeNull();
+    }
+  });
+
+  it("preserves the last minor unit, sign and safe range in every currency", () => {
+    for (const currency of ["USD", "SAR", "YER"] as const) {
+      const limit = Number.MAX_SAFE_INTEGER;
+      const display = currency === "YER" ? "9,007,199,254,740,991" : "90,071,992,547,409.91";
+      expect(formatAmount(limit, currency)).toBe(display);
+      expect(formatAmount(-limit, currency)).toBe("-" + display);
+      expect(parseAmount(display, currency)).toBe(limit);
+      expect(parseAmount(currency === "YER" ? "9007199254740991.5" : "90071992547409.915", currency)).toBeNull();
+      for (const value of [0, 1, 99, limit - 1, limit]) {
+        expect(parseAmount(toInputAmount(value, currency), currency)).toBe(value);
+      }
+    }
+    expect(toInputAmount(-1, "SAR")).toBe("-0.01");
+    expect(toInputAmount(-1234, "USD")).toBe("-12.34");
+  });
+
   it("تقرأ ما تكتبه الاستقبال فعلًا", () => {
     expect(parseAmount("12500", "YER")).toBe(12500);
     expect(parseAmount("12,500", "YER")).toBe(12500);

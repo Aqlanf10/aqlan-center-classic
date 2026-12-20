@@ -2,6 +2,18 @@ import { describe, expect, it } from "vitest";
 import { csvCell, csvFile, csvRow } from "../lib/csv";
 
 describe("تهيئة خلايا CSV", () => {
+  it("keeps strict negative amounts and treats formula-like text as literal", () => {
+    for (const value of [-12, "-12.50", "-٠٫٥٠", "-0.01", BigInt(-12)]) {
+      expect(csvCell(value)).toBe(String(value));
+    }
+    for (const text of ["=1+1", "+1", "-2+3", "@name", " \u200f=1", "\uFEFF＋1", "\tنص", "\u0000-2+1"]) {
+      expect(csvCell(text)).toBe("'" + text);
+    }
+    expect(csvCell("-2\n")).toBe("\"'-2\n\"");
+    expect(csvFile(["الاسم", "الرصيد"], [['=1,"نص"', "-2.00"]]))
+      .toBe("\uFEFFالاسم,الرصيد\r\n\"'=1,\"\"نص\"\"\",-2.00\r\n");
+  });
+
   it("تترك النص البسيط كما هو", () => {
     expect(csvCell("عبدالله")).toBe("عبدالله");
     expect(csvCell(12500)).toBe("12500");

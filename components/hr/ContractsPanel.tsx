@@ -285,6 +285,10 @@ export function HrContractsPanel({ session, pendingSave, saveAdmission, mountSav
     if (!lease || activeSave.current || pendingSave || submitting) return;
     if (!session || !formStaffId || !formTitle) { setSaveError("يرجى تعبئة الحقول الإلزامية."); return; }
     if ((formBaseSalary.trim() || formHourlyRate.trim()) && !formCurrency) { setSaveError("اختر عملة المبلغ صراحةً."); return; }
+    const baseSalaryMinor = formBaseSalary.trim() ? parseAmount(formBaseSalary, formCurrency as Currency) : null;
+    const hourlyRateMinor = formHourlyRate.trim() ? parseAmount(formHourlyRate, formCurrency as Currency) : null;
+    if (formBaseSalary.trim() && baseSalaryMinor === null) { setSaveError("اكتب الراتب الأساسي بصورة صحيحة أو اتركه فارغًا."); return; }
+    if (formHourlyRate.trim() && hourlyRateMinor === null) { setSaveError("اكتب أجر الساعة بصورة صحيحة أو اتركه فارغًا."); return; }
     let request: PendingContractSave | undefined;
     let confirmed = false;
     setSubmitting(true);setSaveError(null);
@@ -301,10 +305,10 @@ export function HrContractsPanel({ session, pendingSave, saveAdmission, mountSav
           compensationKind: hrContractCompensationKind(formKind), startDate: formStartDate,
           endDate: formEndDate || null, probationEndDate: formProbationDate || null,
           salaryCurrency: formCurrency || null, salaryPeriod: formSalaryPeriod || null,
-          baseSalaryMinor: formBaseSalary.trim() ? parseAmount(formBaseSalary, formCurrency as Currency) : null,
+          baseSalaryMinor,
           commissionRatePercent: formCommissionRate.trim() ? Number(formCommissionRate) : null,
           doctorPartyId: formDoctorPartyId ? Number(formDoctorPartyId) : null,
-          termsPayload: { ...editingDraft?.termsPayload, clauses: formClauses.split("\n").filter(Boolean), workingHoursPerWeek: formHoursWeek.trim() ? Number(formHoursWeek) : null, hourlyRateMinor: formHourlyRate.trim() ? parseAmount(formHourlyRate, formCurrency as Currency) : null },
+          termsPayload: { ...editingDraft?.termsPayload, clauses: formClauses.split("\n").filter(Boolean), workingHoursPerWeek: formHoursWeek.trim() ? Number(formHoursWeek) : null, hourlyRateMinor },
         },
       });
       // The long-lived owner reserves synchronously before fetch, independently
@@ -376,6 +380,8 @@ export function HrContractsPanel({ session, pendingSave, saveAdmission, mountSav
   const handleAddAddendum = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedContract || !addendumTitle || !addendumContent) return;
+    const salary = addendumSalary.trim() ? parseAmount(addendumSalary, addendumCurrency) : null;
+    if (addendumSalary.trim() && salary === null) { setActionError("اكتب راتب الملحق بصورة صحيحة أو اتركه فارغًا."); return; }
     setSubmitting(true);
     setActionError(null);
     try {
@@ -386,7 +392,7 @@ export function HrContractsPanel({ session, pendingSave, saveAdmission, mountSav
           title: addendumTitle,
           startDate: addendumEffectiveDate,
           addendumReason: addendumContent,
-          ...(addendumSalary ? {baseSalaryMinor:parseAmount(addendumSalary,addendumCurrency),salaryCurrency:addendumCurrency,salaryPeriod:"monthly"} : {}),
+          ...(salary !== null ? {baseSalaryMinor:salary,salaryCurrency:addendumCurrency,salaryPeriod:"monthly"} : {}),
           termsPayload: { clauses: addendumContent.split("\n").filter(Boolean) },
         }),
       });
@@ -858,8 +864,7 @@ export function HrContractsPanel({ session, pendingSave, saveAdmission, mountSav
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-navy-700">الراتب الأساسي</label>
                   <input disabled={saveLocked}
-                    type="number"
-                    step="any"
+                    type="text" inputMode="decimal" dir="ltr"
                     aria-label="الراتب الأساسي" value={formBaseSalary}
                     onChange={(e) => setFormBaseSalary(e.target.value)}
                     className="w-full rounded-xl border border-navy-200 bg-white p-2 text-sm outline-none"
@@ -878,8 +883,7 @@ export function HrContractsPanel({ session, pendingSave, saveAdmission, mountSav
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-navy-700">أجر الساعة</label>
                   <input disabled={saveLocked}
-                    type="number"
-                    step="any"
+                    type="text" inputMode="decimal" dir="ltr"
                     aria-label="أجر الساعة" value={formHourlyRate}
                     onChange={(e) => setFormHourlyRate(e.target.value)}
                     className="w-full rounded-xl border border-navy-200 bg-white p-2 text-sm outline-none"
@@ -1128,7 +1132,7 @@ export function HrContractsPanel({ session, pendingSave, saveAdmission, mountSav
               />
             </div>
             {(selectedContract?.baseSalaryMinor ?? 0) > 0 && <div className="grid grid-cols-2 gap-3">
-              <label>راتب الملحق الشهري<input type="number" min="0" step="any" value={addendumSalary} onChange={(e)=>setAddendumSalary(e.target.value)} className="w-full rounded-xl border p-2" /></label>
+              <label>راتب الملحق الشهري<input type="text" inputMode="decimal" dir="ltr" value={addendumSalary} onChange={(e)=>setAddendumSalary(e.target.value)} className="w-full rounded-xl border p-2" /></label>
               <label>عملة الملحق<select value={addendumCurrency} onChange={(e)=>setAddendumCurrency(e.target.value as Currency)} className="w-full rounded-xl border p-2">{CURRENCIES.map((c)=><option key={c} value={c}>{c}</option>)}</select></label>
               <p className="col-span-2 text-xs">تغيير الأجر أثناء الشهر يحجب اعتماد المسير إلى أن تعتمد سياسة التقسيم.</p>
             </div>}

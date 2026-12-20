@@ -1,5 +1,6 @@
 "use client";
 
+import { quotedCsvCell } from "@/lib/csv";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Calculator, CheckCircle2, Download, Printer } from "lucide-react";
 import { Modal } from "@/components/Modal";
@@ -515,7 +516,7 @@ export function HrPayrollPanel() {
     ]);
     const csv =
       "\uFEFF" +
-      [headers, ...rows].map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      [headers, ...rows].map((row) => row.map(quotedCsvCell).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

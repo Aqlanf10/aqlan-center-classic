@@ -76,10 +76,12 @@ function ExternalUpload({ id }: { id: number }) {
   </form>;
 }
 
-function PatientMoney({ patient, checkout, ledgerVersion, accountTab }: { accountTab: boolean; patient: Card; checkout: CheckoutVisitRequest; ledgerVersion: number }) {
+function PatientMoney({ patient, checkout, ledgerVersion, accountTab, receipt, onCollected }: {
+  accountTab: boolean; patient: Card; checkout: CheckoutVisitRequest; ledgerVersion: number;
+  receipt: number | null; onCollected: (id: number) => void;
+}) {
   const [version, setVersion] = useState(0);
   const [choice, setChoice] = useState("");
-  const [receipt, setReceipt] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const response = useReceptionRead<Money>(patient.id, "reception-money", version + ledgerVersion);
   const money = response?.data;
@@ -115,7 +117,7 @@ function PatientMoney({ patient, checkout, ledgerVersion, accountTab }: { accoun
         {" · "}<a className="underline" href={`/print/receipt/${r.id}?patientId=${patient.id}`} target="_blank" rel="noopener">طباعة السند</a></p>)}</details>
     {receipt && money.receipts.some(r=>r.id===receipt) && <a role="status" className="block underline" target="_blank" rel="noopener"
       href={`/print/receipt/${receipt}?patientId=${patient.id}`}>تم التحصيل · طباعة سند القبض</a>}
-    {!accountTab && checkout === null && money.schedules.length > 0 && <PatientLedger patientId={patient.id} receptionSchedules onClinicalChange={refresh} />}
+    {!accountTab && checkout === null && money.schedules.length > 0 && <PatientLedger patientId={patient.id} receptionSchedules receptionReceiptId={receipt} onClinicalChange={refresh} />}
     {checkout === "invalid" ? <p role="alert">رقم زيارة التحصيل غير صالح.</p> : typeof checkout === "number" ?
       <TodayVisitTab key={checkout} patientId={patient.id} patientName={patient.fullName} summary={null} visits={[]}
         base={CLINIC_BASE_CURRENCY} canCollect={money.canCollect} requestedCheckoutVisitId={checkout} currentVisitId={money.openVisitId}
@@ -130,7 +132,7 @@ function PatientMoney({ patient, checkout, ledgerVersion, accountTab }: { accoun
         </select></label>
         <button className={action} disabled={!choice} onClick={() => setOpen(true)}>تحصيل دفعة</button>
         <CollectPaymentModal patientId={patient.id} patientName={patient.fullName} isOpen={open}
-          onClose={() => setOpen(false)} onSuccess={id => { setReceipt(id); refresh(); }}
+          onClose={() => setOpen(false)} onSuccess={id => { onCollected(id); refresh(); }}
           presetInvoice={invoice && { id: invoice.id, baseCurrency: invoice.currency }} presetPlanId={plan?.id}
           presetOpeningCurrency={opening} suggestedCurrency={plan?.currency} suggestedMinor={plan?.dueNowMinor} />
       </>}
@@ -186,6 +188,7 @@ export function ReceptionWorkspace({ id, checkout, accountTab, todayTab }: { tod
     return () => { if (accountGuard.current === guard) accountGuard.current = null; };
   }, []);
   const [ledgerVersion, setLedgerVersion] = useState(0);
+  const [receipt, setReceipt] = useState<number | null>(null);
   const [appointmentsVersion, setAppointmentsVersion] = useState(0);
   const response = useReceptionRead<Card>(id, "reception", version);
   const patient = response?.data;
@@ -206,9 +209,10 @@ export function ReceptionWorkspace({ id, checkout, accountTab, todayTab }: { tod
       onClick={event => { if (accountGuard.current?.() === false) event.preventDefault(); }}>زيارة اليوم</a>}
     {accountTab && <a className={action} href={`/patients/${id}?tab=summary`} data-testid="patient-tab-summary"
       onClick={event => { if (accountGuard.current?.() === false) event.preventDefault(); }}>ملخص المريض</a>}
-    <PatientMoney accountTab={accountTab} patient={patient} checkout={checkout} ledgerVersion={ledgerVersion} />
+    <PatientMoney accountTab={accountTab} patient={patient} checkout={checkout} ledgerVersion={ledgerVersion}
+      receipt={receipt} onCollected={setReceipt} />
     {accountTab && checkout === null
-      ? <PatientLedger patientId={id} onNavigationGuardChange={registerGuard} onClinicalChange={() => setLedgerVersion(value => value + 1)} />
+      ? <PatientLedger patientId={id} receptionReceiptId={receipt} onNavigationGuardChange={registerGuard} onClinicalChange={() => setLedgerVersion(value => value + 1)} />
       : <a className={action} href={`/patients/${id}?tab=account`}>فتح فواتير المريض واتفاقاته</a>}
     {checkout === null && <PatientAppointmentsPanel key={appointmentsVersion} patientId={id} />}
     {checkout === null && !accountTab && <ReceptionPlannedVisits patient={patient} todayTab={todayTab} version={appointmentsVersion}

@@ -90,3 +90,5 @@ version	name	sha256	53c4be78	dc281da6	8c8caf85	repair	empty_ensure_schema	empty_
 0106	owner_setup_tokens	b5ebd44c0137ee80256211e26e5d6992bd30b5d74a41273553c296f9e9759d0e	-	-	-	-	registered	registered	registered	registered	-	-	-	-	registered	registered	file
 0107	hr_person_identity_and_lifecycle	b57c0d8652e93f920dd6de2d8664383e4287f06db6d43983cdd4e6a08faeb70a	-	-	-	-	registered	registered	registered	registered	-	-	-	-	registered	registered	file
 0108	lab_operations_custody_and_agreements	f87fd4c39318ec7e83f5ca3d6a45595b13044115f8ac2de37963ba9ce50967e4	-	-	-	-	registered	registered	registered	registered	-	-	-	-	registered	registered	file
+0109	prescription_doctor_snapshot	587529f146e1bf72fc654cff4fbacb0f233729efaadf26e44fdfde8e802af240	-	-	-	-	registered	registered	registered	registered	-	-	-	-	registered	registered	file
+0110	radiology_requests	56b0fe7647c8d5f3aa5333bddf54226aa12e3b4b6f4a61cc262e3906777f2a1b	-	-	-	-	registered	registered	registered	registered	-	-	-	-	registered	registered	file
