@@ -146,7 +146,7 @@ export function DeviceBackupRestorePanel() {
   const active = status.phase === "active";
   const reverting = active || Boolean(status.approved);
   const completeUpload = status.phase === "uploading" && status.received === status.bytes;
-  const canUpload = status.phase === "idle" || (status.phase === "uploading" && !completeUpload);
+  const canUpload = status.phase === "idle" || (status.phase === "failed" && status.portable && !status.approved) || (status.phase === "uploading" && !completeUpload);
   return (
     <section id="device-restore" className="mb-4 scroll-mt-28 space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
       <h2 className="text-sm font-black text-navy-950">استعادة من ملف جهازك</h2>
@@ -164,7 +164,7 @@ export function DeviceBackupRestorePanel() {
             onChange={(e) => { setFile(e.target.files?.[0] ?? null); setConfirmed(false); setError(""); }} />
         </label>
         <label className="flex gap-2 text-sm"><input type="checkbox" disabled={busy} checked={confirmed}
-          onChange={(e) => setConfirmed(e.target.checked)} /> أوافق على رفع النسخة المعتمدة إلى بيئة البروفة الخاصة.</label>
+          onChange={(e) => setConfirmed(e.target.checked)} /> أوافق على رفع الملف المختار إلى وجهة الاستعادة المعزولة.</label>
         <button type="button" disabled={!file || !confirmed || busy} onClick={() => void upload()}
           className="rounded-xl bg-navy-950 px-4 py-2 text-sm text-white disabled:opacity-50">رفع النسخة</button>
       </> : null}
@@ -209,7 +209,8 @@ export function DeviceBackupRestorePanel() {
         </> : <p>هذه الاستعادة معزولة فقط. يتطلب التفعيل توافق هوية النسخة وتهيئة وجهة كلاسك التجريبية.</p>}
       </div> : null}
       {status.phase === "failed" ? <p role="alert" className="text-sm text-red-800">{status.reason}</p> : null}
-      {(status.phase === "failed" || (status.phase === "complete" && !status.approved)) && <p className="text-sm text-slate-600">لاستعادة ملف آخر يلزم تجهيز قاعدة معزولة جديدة وفارغة ثم تحديث الصفحة. تبقى البيانات السابقة محفوظة.</p>}
+      {status.phase === "failed" && status.portable && <p className="text-sm text-slate-600">اختر الملف ثم اضغط «رفع النسخة» لإعادة فحص الوجهة قبل إرسال الملف. لن تتغير قاعدة العمل.</p>}
+      {status.phase === "complete" && !status.approved && <p className="text-sm text-slate-600">لاستعادة ملف آخر يلزم تجهيز قاعدة معزولة جديدة وفارغة ثم تحديث الصفحة. تبقى البيانات السابقة محفوظة.</p>}
       {error ? <p role="alert" className="text-sm text-red-800">{error}</p> : null}
     </section>
   );

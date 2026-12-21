@@ -233,3 +233,18 @@ it.skipIf(process.platform === "win32")("requires a matching verified owner, per
     expect(pg.query.mock.calls.map(call => call[0]).join("\n")).not.toMatch(/\b(DROP|TRUNCATE|DELETE)\b/i);
   } finally { vi.unstubAllEnvs(); }
 });
+
+it("rechecks failed portable sessions on the same target before retry and preserves any occupied target", async () => {
+  const config = { ...await fixture(), portable: true };
+  const first = await startDeviceRestore(config, user, sample.length, undefined, config.digest);
+  await sendDeviceRestoreChunk(config, user, first.id!, 0, sample);
+  pg.query.mockResolvedValue({ rows: [{ occupied: true, elevated: false, canBuildSchema: true }] });
+  const result = await runDeviceRestore(config, user, first.id!, async () => {});
+  expect(result).toMatchObject({ phase: "failed", reason: expect.stringContaining("ليست فارغة") });
+  await expect(startDeviceRestore(config, user, sample.length, undefined, config.digest)).rejects.toMatchObject({ status: 409 });
+  pg.query.mockResolvedValue({ rows: [{ occupied: false, elevated: false, canBuildSchema: true }] });
+  expect(await deviceRestoreStatus(config, user)).toEqual({ phase: "idle" });
+  const next = await startDeviceRestore(config, user, sample.length, undefined, config.digest);
+  expect(next).toMatchObject({ phase: "uploading", received: 0 });
+  expect(next.id).not.toBe(first.id);
+});
