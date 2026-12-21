@@ -6,6 +6,7 @@ import { unifiedOrthoIntent } from "@/lib/ortho-unit-navigation";
 import { orthoUnitHref } from "@/lib/patient-navigation";
 import { CanonicalInvoiceLabOrders } from "@/components/LabWorkDraftFields";
 import { CanonicalNextSession } from "./CanonicalNextSession";
+import { CanonicalCephStudy } from "./CanonicalCephStudy";
 import { CanonicalCephStudies } from "./CanonicalCephStudies";
 import { CanonicalClinicalPlans } from "./CanonicalClinicalPlans";
 import { CanonicalPatientCases } from "./CanonicalPatientCases";
@@ -145,6 +146,18 @@ export function CanonicalPatientProfile({ patientId, initialSearch = "" }: { pat
   if (!file) return <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">جارٍ تحميل الملف…</p>;
 
   const { patient, projection } = file;
+  const studyIds = new URLSearchParams(orthoSearch).getAll("cephStudyId");
+  const bookmarkedStudy = orthoIntent.open && studyIds.length > 0;
+  const studyId = Number(studyIds[0]);
+  const historicalStudy = bookmarkedStudy && session && canViewOldCeph && !orthoIntent.invalid &&
+    !orthoIntent.context?.orthoCaseId && studyIds.length === 1 && /^[1-9]\d*$/.test(studyIds[0]) && Number.isSafeInteger(studyId)
+    ? <section aria-label="دراسة سيفالومتري محفوظة" className="space-y-3 rounded-xl border bg-white p-4">
+        <CanonicalCephStudy key={JSON.stringify([session.username, patientId, studyId, session.capabilities])}
+          patientId={patientId} studyId={studyId} ownerKey={session.username} initiallyOpen
+          canAnalyze={false} onCopied={() => {}} onCompleted={() => {}} />
+        {canViewOrtho && <a className="font-bold underline" href={orthoUnitHref(patient.id)}>العودة إلى وحدة التقويم</a>}
+      </section>
+    : <p role="alert">تعذّر فتح الدراسة المحددة. لم تُفتح حالة بديلة.</p>;
   const today = clinicDateString(new Date(), CLINIC_ZONE_FALLBACK);
   const age = patient.birthDate ? ageFromBirthDate(patient.birthDate, today) : ageFromBirthYear(patient.birthYear, today);
   return (
@@ -258,7 +271,7 @@ export function CanonicalPatientProfile({ patientId, initialSearch = "" }: { pat
             onClick={() => { if (!orthoOpen || !orthoGuard.current || orthoGuard.current()) setOrthoOpen(!orthoOpen); }}
             className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm font-bold text-navy-900">وحدة التقويم</button>
           {orthoOpen ? <div id="unified-ortho-content" data-testid="unified-ortho-unit" className="mt-3 w-full min-w-0">
-            {orthoIntent.invalid ? <p role="alert">تعذّر التحقق من حالة التقويم المطلوبة. لم تُفتح حالة بديلة.</p> :
+            {bookmarkedStudy ? historicalStudy : orthoIntent.invalid ? <p role="alert">تعذّر التحقق من حالة التقويم المطلوبة. لم تُفتح حالة بديلة.</p> :
               <OrthoUnit key={JSON.stringify([session.username, session.patientScope, session.capabilities, patient.id, orthoIntent.context?.orthoCaseId])}
                 patientId={patient.id} context={orthoIntent.context} search={orthoSearch}
                 onContextChange={({ orthoCaseId }) => {
@@ -283,7 +296,7 @@ export function CanonicalPatientProfile({ patientId, initialSearch = "" }: { pat
         </section>
       ) : null}
       {session && canViewOldCeph && !canViewOrtho
-        ? <CanonicalCephStudies key={JSON.stringify([session.username, session.patientScope, session.capabilities, patientId])} patientId={patientId} ownerKey={session.username} canAnalyze={false} /> : null}
+        ? bookmarkedStudy ? historicalStudy : <CanonicalCephStudies key={JSON.stringify([session.username, session.patientScope, session.capabilities, patientId])} patientId={patientId} ownerKey={session.username} canAnalyze={false} /> : null}
       {session?.isOwner === true || (session?.capabilities?.includes("clinical.plans.view") && (session.patientScope === "own" || session.patientScope === "all"))
         ? <CanonicalClinicalPlans key={`${session.username}:${session.patientScope}:${patientId}`} patientId={patientId} /> : null}
       {projection.care ? <ClinicalPanels key={clinicalVersion} patientId={patientId}

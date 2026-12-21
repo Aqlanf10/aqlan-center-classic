@@ -9,9 +9,9 @@ import { CanonicalCephDraftDiagnosis } from "./CanonicalCephDraftDiagnosis";
 
 /** Saved study projection with independently authorized draft diagnosis and correction actions.
  * Never mounts the legacy tracer or requests its image, plan or financial endpoints. */
-export function CanonicalCephStudy({ patientId,studyId,ownerKey,canAnalyze,onCopied,onCompleted }: { patientId: string;studyId:number;ownerKey:string;canAnalyze:boolean;onCopied:()=>void;onCompleted:()=>void }) {
+export function CanonicalCephStudy({ patientId,studyId,ownerKey,canAnalyze,onCopied,onCompleted,initiallyOpen = false }: { initiallyOpen?: boolean; patientId: string;studyId:number;ownerKey:string;canAnalyze:boolean;onCopied:()=>void;onCompleted:()=>void }) {
   const regionId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [refresh, setRefresh] = useState(0);
   const [feed, setFeed] = useState<SavedCephStudy | null>(null);
   const [error, setError] = useState<string | null>(null);
