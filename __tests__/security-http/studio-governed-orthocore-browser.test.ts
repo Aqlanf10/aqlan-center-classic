@@ -32,15 +32,15 @@ async function syntheticCase(number: string) {
   return { patientId: patient.id, caseId: ortho.id };
 }
 
-async function openStudio(page: Page, patientId: number) {
+async function openUnit(page: Page, patientId: number) {
   await page.goto(`${journey.baseUrl}/patients/${patientId}`);
-  const studio = page.getByTestId("canonical-orthocore-studio");
-  await studio.getByText("فتح استوديو OrthoCore المتقدم", { exact: true }).click();
+  await page.getByRole("button", { name: "وحدة التقويم", exact: true }).click();
+  const studio = page.getByTestId("unified-ortho-unit");
   await studio.getByRole("button", { name: "الاستبيان", exact: true }).waitFor();
   return studio;
 }
 
-it.each([390, 1280])("keeps both questionnaire edits in the same Studio during a real save at %ipx", async width => {
+it.each([390, 1280])("keeps both questionnaire edits in the same unit during a real save at %ipx", async width => {
   const { patientId, caseId } = await syntheticCase("SYN-SURVEY-" + width);
   const context = await journey.browser.newContext({ viewport: { width, height: 850 }, locale: "ar" });
   const page = await context.newPage();
@@ -50,7 +50,7 @@ it.each([390, 1280])("keeps both questionnaire edits in the same Studio during a
   const versions: number[] = [];
   try {
     await journey.browserLogin(page, "owner");
-    const studio = await openStudio(page, patientId);
+    const studio = await openUnit(page, patientId);
     await studio.getByRole("button", { name: "الاستبيان", exact: true }).click();
     const medical = studio.getByRole("group", { name: "التاريخ الطبي والأمراض المزمنة" });
     const dental = studio.getByRole("group", { name: "التاريخ السني والعلاجات السابقة" });
@@ -79,7 +79,7 @@ it.each([390, 1280])("keeps both questionnaire edits in the same Studio during a
     expect(await dental.getByRole("textbox").inputValue()).toBe("مراجعة سنية اصطناعية");
     expect(await medical.getByRole("button", { name: "لا يوجد", exact: true }).getAttribute("aria-pressed")).toBe("true");
 
-    await openStudio(page, patientId);
+    await openUnit(page, patientId);
     await studio.getByRole("button", { name: "الاستبيان", exact: true }).click();
     expect(await medical.getByRole("button", { name: "لا يوجد", exact: true }).getAttribute("aria-pressed")).toBe("true");
     expect(await dental.getByRole("textbox").inputValue()).toBe("مراجعة سنية اصطناعية");
@@ -95,7 +95,7 @@ it("records one adjustment and report in the same case, resolves its responsible
   try {
     const page = await context.newPage();
     await journey.browserLogin(page, "owner");
-    const studio = await openStudio(page, patientId);
+    const studio = await openUnit(page, patientId);
     await studio.getByRole("button", { name: "الشدّات والجلسات", exact: true }).click();
     await studio.getByPlaceholder(/تبديل الأسلاك/).fill("مراجعة شدّة اصطناعية");
     await studio.getByRole("button", { name: "حفظ كمسودة للمراجعة", exact: true }).click();
@@ -202,7 +202,7 @@ it.each([390, 1280])("opens a single wide unified workspace on the existing adju
   try {
     const page = await context.newPage();
     await journey.browserLogin(page, "owner");
-    await page.goto(`${journey.baseUrl}/patients/${patientId}?orthoPreview=1&tab=treatment&sub=ortho&orthoCaseId=${caseId}`);
+    await page.goto(`${journey.baseUrl}/patients/${patientId}?tab=treatment&sub=ortho&orthoCaseId=${caseId}`);
     const unit = page.getByTestId("unified-ortho-unit");
     const form = unit.getByTestId("orthocore-session-tightening-form");
     await form.waitFor();
@@ -215,7 +215,7 @@ it.each([390, 1280])("opens a single wide unified workspace on the existing adju
     expect(fit).toBe(true);
     const count = await journey.db.query("SELECT COUNT(*)::int AS n FROM ortho_cases WHERE patient_id=$1", [patientId]);
     expect(count.rows[0].n).toBe(1);
-    await page.goto(`${journey.baseUrl}/patients/${patientId}?orthoPreview=1&tab=ceph&orthoCaseId=${caseId}`);
+    await page.goto(`${journey.baseUrl}/patients/${patientId}?tab=ceph&orthoCaseId=${caseId}`);
     const analysis = page.getByTestId("unified-ortho-unit").getByRole("button", { name: "القياسات والتحليلات", exact: true });
     await expect.poll(() => analysis.getAttribute("aria-pressed")).toBe("true");
     expect(await page.getByTestId("canonical-ceph-create").count()).toBe(0);

@@ -1,5 +1,6 @@
 "use client";
 
+import { clinicalContextHref, orthoUnitHref } from "@/lib/patient-navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "./SessionProvider";
 
@@ -77,7 +78,9 @@ export function useReturnBookingContext({ patientId, source, enabled, locked = f
     }
   };
   const target = verified?.settingsTarget ?? current?.settingsTarget;
-  const settingsHref = target && patientId ? `/patients/${patientId}?tab=treatment&sub=${target.kind === "ortho" ? "ortho" : "cases"}&patientId=${patientId}&${target.kind === "ortho" ? "orthoCaseId" : "clinicalCaseId"}=${target.id}` : null;
+  const settingsHref = target && patientId
+    ? target.kind === "ortho" ? orthoUnitHref(patientId, target.id) : clinicalContextHref(patientId, { clinicalCaseId: target.id })
+    : null;
   const options = optionsRead?.token === baseToken ? optionsRead.contexts : current?.contexts ?? [];
   const view = !enabled ? null : <section aria-label="الطبيب المسؤول عن موعد المراجعة" className="my-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-navy-950" dir="rtl">
     {!source || options.length > 1 || sourceKey(selected) !== sourceKey(source) ? <label className="block text-xs font-bold">الحالة التي تخصها المراجعة

@@ -1,3 +1,4 @@
+import { orthoUnitHref } from "@/lib/patient-navigation";
 import { NO_STORE } from "@/lib/canonical-patient-http";
 import {
   canonicalAqlanOrthoAiGet,
@@ -443,7 +444,7 @@ export async function POST(request: Request) {
           fullName: r.full_name,
           phase: r.phase,
           status: r.status,
-          href: `/patients/${r.patient_id}?tab=ortho`,
+          href: orthoUnitHref(r.patient_id, r.case_id),
         });
       }
 

@@ -2,6 +2,7 @@
  * أدوات التقويم والمتابعات والتحليل السيفالومتري (Orthodontics AI Tools)
  */
 
+import { orthoAnalysisHref } from "@/lib/patient-navigation";
 import { orthoFollowupBoard, listPatientCephAnalyses, doctorOwnedPatientIds } from "../db";
 import { classifyFollowups, BUCKET_LABEL, type FollowupBucket } from "../ortho-followup";
 import { canAccessPatient } from "../patient-access";
@@ -20,7 +21,7 @@ export async function getOrthoFollowupsDue(
       success: true,
       textSummary: `📐 **متابعات التقويم:**\n⚠️ خدمة قاعدة البيانات غير متصلة في هذا الوضع التجريبي. عند التشغيل الحي، يعرض النظام تصنيف حالات التقويم المتأخرة والشدات المجدولة.`,
       cards: [{ title: "متابعات التقويم", value: "وضع تجريبي", tone: "calm" }],
-      actions: [{ label: "فتح لوحة متابعة التقويم", href: "/orthodontics", actionType: "navigate" }],
+      actions: [{ label: "فتح لوحة متابعة التقويم", href: "/ortho", actionType: "navigate" }],
     };
   }
 
@@ -87,7 +88,7 @@ export async function getOrthoFollowupsDue(
       textSummary,
       cards,
       table,
-      actions: [{ label: "فتح لوحة متابعة التقويم", href: "/orthodontics", actionType: "navigate" }],
+      actions: [{ label: "فتح لوحة متابعة التقويم", href: "/ortho", actionType: "navigate" }],
       data: userRows,
     };
   } catch (err) {
@@ -141,7 +142,7 @@ export async function getCephalometricSummary(
         success: true,
         textSummary: `📐 لم يتم تسجيل أي تحليل سيفالومتري رقمي سابق في ملف هذا المريض حتى الآن.`,
         actions: [
-          { label: "إجراء تحليل سيفالومتري جديد", href: `/patients/${patientId}/ceph`, actionType: "navigate" },
+          { label: "إجراء تحليل سيفالومتري جديد", href: orthoAnalysisHref(patientId), actionType: "navigate" },
         ],
       };
     }
@@ -164,7 +165,7 @@ ${findings.wits != null ? `• **قياس WITS:** ${findings.wits} مم` : ""}`;
       textSummary,
       cards,
       actions: [
-        { label: "عرض التحليل السيفالومتري الكامل", href: `/patients/${patientId}/ceph`, actionType: "navigate" },
+        { label: "عرض القياسات والتحليلات في وحدة التقويم", href: orthoAnalysisHref(patientId, latest.orthoCaseId), actionType: "navigate" },
       ],
       patientIdAccessed: patientId,
       data: latest,

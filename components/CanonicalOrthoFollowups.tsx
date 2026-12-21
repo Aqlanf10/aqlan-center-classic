@@ -1,5 +1,6 @@
 "use client";
 
+import { orthoUnitHref } from "@/lib/patient-navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "./PageHeader";
@@ -57,7 +58,7 @@ export function CanonicalOrthoFollowups() {
         {allowedBuckets.map(bucket => <button type="button" key={bucket} aria-pressed={selected === bucket} onClick={() => setActive(bucket)} className="min-h-11 rounded-xl border border-navy-200 bg-white px-3 text-sm text-navy-900">{label(bucket)} ({feed.rows.filter(row => row.buckets.includes(bucket)).length})</button>)}
       </nav>
       {rows.length === 0 ? <p className="rounded-xl border border-slate-200 bg-white p-4">لا توجد حالات ضمن الفئة المعروضة.</p> : <ul className="grid gap-3 lg:grid-cols-2">{rows.map(row => <li key={row.caseId} data-testid="canonical-ortho-followup-row" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4">
-        <Link href={`/patients/${row.patientId}`} className="font-bold text-navy-900 underline underline-offset-4">{row.patientName}</Link>
+        <Link href={orthoUnitHref(row.patientId, row.caseId)} className="font-bold text-navy-900 underline underline-offset-4">{row.patientName}</Link>
         <p className="mt-2 text-sm">{row.status === "retention" ? "التثبيت" : "العلاج الجاري"} · آخر شدّة: {row.lastAdjustmentDate ? sinceAdjustmentText(row.daysSinceLast) : "لم تُسجّل شدّة بعد"}</p>
         <p className="text-xs text-slate-600">الاستحقاق وفق فترة المتابعة المسجلة: <bdi>{row.dueDate}</bdi> · {row.nextWeeks} أسابيع</p>
         <p className="mt-2 text-xs text-amber-800">{row.buckets.map(label).join(" · ")}</p>

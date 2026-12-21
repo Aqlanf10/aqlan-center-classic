@@ -1,4 +1,5 @@
 "use client";
+import { orthoUnitHref } from "@/lib/patient-navigation";
 import { useEffect, useState } from "react";
 import { isCanonicalOrthoDecisions, type CanonicalOrthoDecisions } from "@/lib/canonical-ortho-decisions-projection";
 import { CanonicalOrthoDecisionEditor } from "./CanonicalOrthoDecisionEditor";
@@ -29,7 +30,7 @@ export function CanonicalOrthoPendingDecisions() {
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-extrabold text-navy-900">شدّات تحتاج مراجعة قرارها</h2><button type="button" onClick={() => { setFeed(null); setError(null); setRefresh(n => n + 1); }} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-navy-800">تحديث قائمة المراجعة</button></div>
     {error ? <p role="alert" className="text-red-800">{error}</p> : !feed ? <p role="status">جارٍ تحميل قائمة المراجعة…</p> : <div data-testid="ortho-decision-summary" className="space-y-3">
       <p className="text-xs text-slate-600">هذه الشدّات تنتظر قرارًا بحسب تصنيفها المسجّل. القائمة وحدها لا تثبت غياب اتفاق أو فاتورة، ولا تمنح صلاحية تغيير القرار.</p>
-      {feed.pending.length ? <ul className="space-y-2">{feed.pending.map(row => <li key={row.adjustmentId} className="rounded-xl border border-slate-200 bg-white p-3"><a href={`/patients/${row.patientId}`} className="font-bold text-navy-900 underline underline-offset-4">{row.patientName}</a><p className="mt-1 text-xs text-slate-600"><bdi>{row.doneOn}</bdi>{row.doctorName ? ` — ${row.doctorName}` : ""}{row.legacy ? " · حالة سابقة" : ""}</p></li>)}</ul> : <p>لا شدّات بانتظار المراجعة ضمن نطاقك.</p>}
+      {feed.pending.length ? <ul className="space-y-2">{feed.pending.map(row => <li key={row.adjustmentId} className="rounded-xl border border-slate-200 bg-white p-3"><a href={orthoUnitHref(row.patientId)} className="font-bold text-navy-900 underline underline-offset-4">{row.patientName}</a><p className="mt-1 text-xs text-slate-600"><bdi>{row.doneOn}</bdi>{row.doctorName ? ` — ${row.doctorName}` : ""}{row.legacy ? " · حالة سابقة" : ""}</p></li>)}</ul> : <p>لا شدّات بانتظار المراجعة ضمن نطاقك.</p>}
       {feed.hasMore ? <p role="status" className="font-bold text-amber-900">تظهر أقدم 300 شدّة ضمن نطاقك فقط؛ القائمة غير كاملة.</p> : null}
     </div>}
     {session?.username ? <CanonicalOrthoDecisionEditor key={session.username} ownerKey={session.username} feed={feed} refresh={() => { setFeed(null); setError(null); setRefresh(n => n + 1); }} /> : null}

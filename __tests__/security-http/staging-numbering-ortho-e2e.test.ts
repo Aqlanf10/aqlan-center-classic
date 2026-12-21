@@ -534,7 +534,7 @@ it("enforces owner-only EXP-01200 configuration, issues unique EXP numbers acros
       await page.locator("#login-submit-btn").click();
       await page.getByTestId("canonical-shell").waitFor();
 
-      await page.goto(`${baseUrl}/patients/${orthoPatientId}?orthoPreview=1`);
+      await page.goto(`${baseUrl}/patients/${orthoPatientId}`);
       const treatmentSection = page.getByRole("region", { name: "العلاج" });
       await treatmentSection.waitFor();
       await treatmentSection.getByRole("button", { name: "وحدة التقويم", exact: true }).click();

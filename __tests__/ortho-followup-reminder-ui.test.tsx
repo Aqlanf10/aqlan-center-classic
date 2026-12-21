@@ -305,8 +305,8 @@ describe("orthodontic board follow-up message", () => {
       expect(text(visible)).toContain(service);
       expect(text(visible)).not.toContain(otherService);
       const hrefs = elements(visible).map((node) => node.props.href).filter(Boolean);
-      expect(hrefs).toContain(`/patients/${row.patientId}?tab=treatment&sub=ortho&orthoCaseId=${row.caseId}`);
-      expect(hrefs).not.toContain(`/patients/${otherRow.patientId}?tab=treatment&sub=ortho&orthoCaseId=${otherRow.caseId}`);
+      expect(hrefs).toContain(`/patients/${row.patientId}?patientId=${row.patientId}&orthoCaseId=${row.caseId}&tab=treatment&sub=ortho`);
+      expect(hrefs).not.toContain(`/patients/${otherRow.patientId}?patientId=${otherRow.patientId}&orthoCaseId=${otherRow.caseId}&tab=treatment&sub=ortho`);
       expect(hrefs).toContain(`/appointments?date=${date}`);
       expect(hrefs).not.toContain(`/appointments?date=${otherDate}`);
       const whatsapp = links(visible); expect(whatsapp).toHaveLength(1);

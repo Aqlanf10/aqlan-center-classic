@@ -28,9 +28,8 @@ import { PatientPlans } from "@/components/PatientPlans";
 import { DentalChart } from "@/components/DentalChart";
 import { RadiologyRequests } from "@/components/RadiologyRequests";
 import { PatientDocuments } from "@/components/PatientDocuments";
-import { PatientOrtho } from "@/components/PatientOrtho";
+import dynamic from "next/dynamic";
 import { PatientCeph } from "@/components/PatientCeph";
-import { isUnifiedOrthoPreview } from "@/lib/ortho-unit-preview";
 import { SPECIALTY_LABEL } from "@/lib/appointment-services";
 import { PatientEndo } from "@/components/PatientEndo";
 import { AssessmentBanner } from "@/components/AssessmentBanner";
@@ -119,7 +118,7 @@ export const TREATMENT_SUBTABS: { id: TreatmentSubTab; title: string; icon: stri
   { id: "plans", title: "خطط العلاج", icon: "📋", desc: "الخطط العلاجية، التكلفة، والأقساط المالية" },
   { id: "cases", title: "الحالات والمشاكل", icon: "🩺", desc: "الحالات التخصصية، قائمة المشاكل، وترتيب الخطة الشاملة" },
   { id: "endo", title: "علاج الجذور", icon: "🦷", desc: "التشخيص، القنوات وأطوالها العاملة، الجلسات، والتاج بعد العلاج" },
-  { id: "ortho", title: "التقويم وسيفالو WebCeph", icon: "📐", desc: "الحالة التقويمية، دراسات ويب سيف، وسلسلة الأسلاك" },
+  { id: "ortho", title: "وحدة التقويم", icon: "📐", desc: "الشدّات والجلسات، التشخيص، وخطة التقويم" },
   { id: "lab", title: "المعمل والتركيبات", icon: "🧪", desc: "طلبات التيجان والجسور والمختبرات" },
   { id: "referrals", title: "الإحالات", icon: "📨", desc: "خطاب إحالة إلى الجرّاح أو الأخصائي، ونتيجتها حين تعود" },
   { id: "materials", title: "المستهلكات", icon: "📦", desc: "المواد والأدوات المصروفة للمريض" },
@@ -155,10 +154,10 @@ export default function PatientFilePage({ params, searchParams }: {
   );
 }
 
-function isCephSearch(search: string) {
-  const params = new URLSearchParams(search);
-  return params.get("tab") === "ceph" || params.get("sub") === "ceph";
-}
+const OrthoUnit = dynamic(
+  () => import("@/components/OrthoCoreStudioHost").then((m) => m.OrthoCoreStudioHost),
+  { ssr: false, loading: () => <p role="status">جارٍ تحميل وحدة التقويم…</p> },
+);
 
 function HistoricalCephSummary({ patientId }: { patientId: number }) {
   const [expanded, setExpanded] = useState(false);
@@ -290,18 +289,7 @@ function PatientFileWorkspace({ id, initialSearch, checkoutVisitRequest }: {
   const [mergeMessage, setMergeMessage] = useState<string | null>(null);
 
   const [location, setLocation] = useState<PatientLocation>(() => readPatientLocation(initialSearch));
-  const [cephTabRequested, setCephTabRequested] = useState(() => isCephSearch(initialSearch));
-  const unifiedOrtho = isUnifiedOrthoPreview(initialSearch);
-  const [orthoStudioOpen, setOrthoStudioOpen] = useState(() => new URLSearchParams(initialSearch).get("orthoStudio") === "1");
-  const [OrthoStudioComponent, setOrthoStudioComponent] = useState<typeof import("@/components/OrthoCoreStudioHost").OrthoCoreStudioHost | null>(null);
-  useEffect(() => {
-    if (!orthoStudioOpen && !unifiedOrtho) return;
-    let cancelled = false;
-    void import("@/components/OrthoCoreStudioHost").then((mod) => {
-      if (!cancelled) setOrthoStudioComponent(() => mod.OrthoCoreStudioHost);
-    });
-    return () => { cancelled = true; };
-  }, [orthoStudioOpen, unifiedOrtho]);
+  const [orthoSearch, setOrthoSearch] = useState(initialSearch);
   const contextAuthority = JSON.stringify([session?.username, session?.role, session?.permissions ?? null]);
   const clinicalContext = useClinicalNavigationContext(Number(id), location.context, !!location.contextError, contextAuthority, clinicalNavigationVerificationMode(session, location.tab));
   const [contextNavigationError, setContextNavigationError] = useState<string | null>(null);
@@ -365,7 +353,7 @@ function PatientFileWorkspace({ id, initialSearch, checkoutVisitRequest }: {
       onChange: (next) => {
         ++contextRequest.current;
         setLocation(next);
-        setCephTabRequested(isCephSearch(window.location.search));
+        setOrthoSearch(window.location.search);
       },
     });
     navigation.current = controller;
@@ -731,7 +719,7 @@ function PatientFileWorkspace({ id, initialSearch, checkoutVisitRequest }: {
         ) : null;
 
   return (
-    <main className={`mx-auto ${unifiedOrtho && tab === "treatment" && treatmentSubTab === "ortho" ? "max-w-[96rem] w-full min-w-0" : "max-w-5xl"} p-3 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-4 sm:pt-4 lg:pb-24 [&_input]:scroll-mb-28 [&_textarea]:scroll-mb-28 [&_button]:scroll-mb-28`} data-testid="patient-workspace" data-compact={compactWorkspace ? "true" : "false"}>
+    <main className={`mx-auto ${tab === "treatment" && treatmentSubTab === "ortho" ? "max-w-[96rem] w-full min-w-0" : "max-w-5xl"} p-3 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-4 sm:pt-4 lg:pb-24 [&_input]:scroll-mb-28 [&_textarea]:scroll-mb-28 [&_button]:scroll-mb-28`} data-testid="patient-workspace" data-compact={compactWorkspace ? "true" : "false"}>
       {/* (CHAIR-1) قمرة المريض: سياق الملف بالحالة والمراحل و«إدخال إلى الكرسي» — تركيبٌ لا محرّك. */}
       <PatientCockpit
         patientId={patient.id}
@@ -1354,50 +1342,29 @@ function PatientFileWorkspace({ id, initialSearch, checkoutVisitRequest }: {
           )}
 
           {treatmentSubTab === "ortho" && (
-            <section aria-label="كابينة تقويم الأسنان والسيفالومتري">
+            <section aria-label="وحدة التقويم">
               <AssessmentBanner cases={summary?.assessmentCases ?? []} specialty="orthodontics"
                 hint="بعد تقييم الطبيب، افتح حالة التقويم بالنطاق المطابق. ربط السجل السريري لا يثبت التغطية المالية؛ راجع حالة الفاتورة وبند العلاج قبل التوقيع." />
               <LegacyCaseBanner cases={summary?.legacyCases ?? []} specialty="orthodontics" />
-              {unifiedOrtho ? (
-                <div className="w-full min-w-0" data-testid="unified-ortho-unit">
-                  {location.contextError || !clinicalContext.ready ? (
-                    <p role={clinicalContext.error ? "alert" : "status"}>{clinicalContext.error ?? "جارٍ التحقق من حالة التقويم…"}</p>
-                  ) : OrthoStudioComponent ? (
-                    <OrthoStudioComponent unified patientId={patient.id}
-                      context={cephTabRequested ? { ...clinicalContext.context, patientId: patient.id, pillar: "diagnostics" } : clinicalContext.context}
-                      onOpenAccount={summary?.canSeeFinancial ? openExistingAccount : undefined}
-                      onClinicalChange={refreshWorkflow} onNavigationGuardChange={trackOrthoGuard}
-                      savedCephStudies={<HistoricalCephSummary patientId={patient.id} />} />
-                  ) : <p role="status">جارٍ تحميل وحدة التقويم…</p>}
-                </div>
-              ) : <>
-              <PatientOrtho onOpenTreatmentEntry={canStartTreatmentEntry ? openTreatmentEntry : undefined} onOpenAccount={summary?.canSeeFinancial ? openExistingAccount : undefined} patientId={patient.id} context={clinicalContext.context ?? (cephTabRequested ? { patientId: patient.id, pillar: "diagnostics" } : undefined)} onContextChange={(context) => openClinicalContext(context, "ortho")} onClinicalChange={refreshWorkflow} onNavigationGuardChange={trackOrthoGuard} />
-              <div className="mt-4 rounded-2xl border border-navy-200 bg-white p-3 shadow-card print:hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-navy-900">
-                    مساحة تقويم الأسنان المتقدمة (OrthoCore Studio — ١٠ محطات سريرية وقياس سيفالومتري وثلاثي الأبعاد)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setOrthoStudioOpen((prev) => !prev)}
-                    className="rounded-xl bg-navy-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-navy-800"
-                  >
-                    {orthoStudioOpen ? "إخفاء استوديو OrthoCore المتقدم" : "فتح استوديو OrthoCore المتقدم"}
-                  </button>
-                </div>
-                {orthoStudioOpen && OrthoStudioComponent ? (
-                  <div className="mt-3">
-                    <OrthoStudioComponent
-                      patientId={patient.id}
-                      context={clinicalContext.context}
-                      onContextChange={(context) => openClinicalContext(context, "ortho")}
-                      onOpenAccount={summary?.canSeeFinancial ? openExistingAccount : undefined}
-                      onClinicalChange={refreshWorkflow}
-                    />
-                  </div>
-                ) : null}
+              <div className="w-full min-w-0" data-testid="unified-ortho-unit">
+                {location.contextError || clinicalContext.error || !clinicalContext.ready ? (
+                  <p role={location.contextError || clinicalContext.error ? "alert" : "status"}>
+                    {clinicalContext.error ?? (location.contextError ? "تعذّر التحقق من حالة التقويم المطلوبة." : "جارٍ التحقق من حالة التقويم…")}
+                  </p>
+                ) : (
+                  <OrthoUnit key={clinicalContext.context?.orthoCaseId ?? "default"} patientId={patient.id}
+                    context={clinicalContext.context} search={orthoSearch}
+                    onContextChange={(context) => openClinicalContext(context, "ortho")}
+                    patientSections={{
+                      lab: orthoCaseId => void openClinicalContext({ patientId: patient.id, orthoCaseId }, "lab"),
+                      files: orthoCaseId => void openClinicalContext({ patientId: patient.id, orthoCaseId }, "files"),
+                      summary: orthoCaseId => void openClinicalContext({ patientId: patient.id, orthoCaseId }, "summary"),
+                    }}
+                    onOpenAccount={summary?.canSeeFinancial ? openExistingAccount : undefined}
+                    onClinicalChange={refreshWorkflow} onNavigationGuardChange={trackOrthoGuard}
+                    savedCephStudies={<HistoricalCephSummary patientId={patient.id} />} />
+                )}
               </div>
-              </>}
             </section>
           )}
 
@@ -1552,7 +1519,6 @@ function PatientFileWorkspace({ id, initialSearch, checkoutVisitRequest }: {
             />
           </section>
 
-          {/* توجيه احترافي يربط السيفالومتري بكابينة التقويم ويزيل التشتت والعشوائية */}
           <div className="rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 to-indigo-50/40 p-4 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -1561,21 +1527,21 @@ function PatientFileWorkspace({ id, initialSearch, checkoutVisitRequest }: {
                 </span>
                 <div>
                   <h3 className="text-sm font-black text-navy-900">
-                    التحليل السيفالومتري ومخطط ويب سيف (WebCeph)
+                    التحليل السيفالومتري
                   </h3>
                   <p className="text-xs text-slate-600">
-                    تم دمج وتوحيد دراسات السيفالومتري التخصصية داخل <strong>كابينة تقويم الأسنان</strong> في تبويب العلاج، لترتبط تلقائياً بمراحل التقويم الأربعة (T1 إلى T4) وسلسلة الأسلاك.
+                    افتح القياسات والتحليلات ودراسات المريض السابقة في وحدة التقويم.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  goTo("ortho");
-                }}
+                onClick={() => navigation.current?.navigate(patientDestination("ortho", location, {
+                  ...location.context, patientId: patient.id, pillar: "diagnostics",
+                }))}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-navy-800 px-4 py-2 text-xs font-black text-white hover:bg-navy-900 transition-colors shadow-xs"
               >
-                <span>فتح كابينة التقويم والسيفالو</span>
+                <span>فتح التحليلات في وحدة التقويم</span>
                 <span>←</span>
               </button>
             </div>

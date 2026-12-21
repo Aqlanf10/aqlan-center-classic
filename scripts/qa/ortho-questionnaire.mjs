@@ -10,7 +10,10 @@ const { outputFiles } = await build({
     import React from "react";
     import {createRoot} from "react-dom/client";
     import {OrthoCoreStudioHost} from "./components/OrthoCoreStudioHost";
-    createRoot(document.getElementById("root")).render(<OrthoCoreStudioHost patientId={1} />);
+    import {unifiedOrthoIntent} from "./lib/ortho-unit-navigation";
+    const search = window.location.search;
+    const intent = unifiedOrthoIntent(search, 1);
+    createRoot(document.getElementById("root")).render(<OrthoCoreStudioHost patientId={1} search={search} context={intent.context} />);
   `, resolveDir: process.cwd(), loader: "tsx" },
   bundle: true, write: false, platform: "browser", jsx: "automatic",
   define: { "process.env": "{}", "process.env.NODE_ENV": '"production"' },
@@ -41,7 +44,15 @@ try {
       return route.fulfill({ json: { ok: true, workspace: saved, version: saved.workspaceVersion } });
     });
     page.on("pageerror", error => console.error(error.message));
-    await page.goto(origin);
+    await page.goto(origin + "/?tab=ortho&orthoCaseId=2");
+    await page.getByText(/لم تُفتح حالة بديلة/).waitFor();
+    assert.equal(await page.getByTestId("unified-ortho-sessions").count(), 0);
+    await page.goto(origin + "/?tab=ceph&orthoCaseId=1");
+    await page.getByRole("button", { name: "القياسات والتحليلات", exact: true, pressed: true }).waitFor();
+    await page.goto(origin + "/?tab=treatment&sub=ortho&orthoCaseId=1");
+    await page.getByTestId("unified-ortho-sessions").waitFor();
+    assert.equal(await page.getByRole("button", { name: "الشدّات والجلسات", exact: true, pressed: true }).count(), 1);
+    assert.equal(received.length, 0);
     const tab = page.getByRole("button", { name: "الاستبيان", exact: true });
     await tab.click();
     const note = page.getByPlaceholder("سبب الزيارة بكلمات المريض...");
