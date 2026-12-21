@@ -9,7 +9,7 @@ import { MAX_SIGNED_RESTORE_PROOF_BYTES, verifyDeviceArchiveProof, type DeviceAr
 import { authorizeSelection, isClassicTrial, recoveryTargetKey } from "./selection.mjs";
 import { stagedRestore } from "./staging";
 
-type Config = NonNullable<ReturnType<typeof deviceRestoreConfig>>;
+type Config = Omit<NonNullable<ReturnType<typeof deviceRestoreConfig>>, "portable"> & { portable?: boolean };
 type State = {
   phase: "uploading" | "restoring" | "complete" | "failed";
   id: string;
@@ -189,7 +189,14 @@ export async function startDeviceRestore(config: Config, actorId: number, size: 
   const selected = selectArchive(config, size, proofText, fileDigest);
   const root = await privateRestoreRoot(config);
   return underLock(root, async () => {
-    const current = await readState(root);
+    let current = await readState(root);
+    if (current && !current.approved && (current.phase === "complete" || current.phase === "failed") &&
+        "portable" in selected && current.actorId === actorId && !process.env.DEVICE_RESTORE_ACTIVE_ID &&
+        (!current.targetKey || current.targetKey !== targetKey(config))) {
+      await assertReadyDeviceRestoreTarget(config);
+      await rename(files(root).state, path.join(root, "previous-" + randomUUID() + ".json"));
+      current = null;
+    }
     if (current?.phase === "restoring" || current?.phase === "complete" || current?.phase === "failed") {
       throw new DeviceRestoreError(409, "هدف الاستعادة مستخدم. يلزم هدف معزول فارغ للبروفة التالية.");
     }
@@ -290,6 +297,12 @@ export async function runDeviceRestore(config: Config, actorId: number, id: stri
           root.startsWith(process.env.RAILWAY_VOLUME_MOUNT_PATH + "/")),
         documentsVerified: result.documentsVerified, tablesCount: result.verification.tablesCount });
     } catch (error) {
+      if (current.portableBytes && await assertReadyDeviceRestoreTarget(config).then(() => true, () => false)) {
+        // A rejected file must not consume the empty destination or block the next selection.
+        await existsOrNull(() => rmdir(stagingDir)).catch(() => {});
+        await unlink(files(root).state);
+        throw new DeviceRestoreError(422, "تعذّر فحص النسخة أو توافق بياناتها. اختر نسخة كاملة أخرى. لم تتغيّر قاعدة العمل.");
+      }
       await save(root, { ...current, phase: "failed", updatedAt: now(), reason: error instanceof DeviceRestoreError
         ? error.message : "تعذّرت الاستعادة إلى الهدف المعزول. لم تُبدَّل قاعدة البرنامج." });
     } finally {

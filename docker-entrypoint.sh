@@ -31,6 +31,6 @@ fi
 
 if [ "${1:-}" = "node" ] && [ "${2:-}" = "server.js" ] && [ "${DEVICE_RESTORE_ENABLED:-}" = "true" ]; then
   shift 2
-  exec su-exec nextjs node --import /app/start-classic-recovery.mjs server.js "$@"
+  exec su-exec nextjs node --import /app/scripts/start-classic-recovery.mjs server.js "$@"
 fi
 exec su-exec nextjs "$@"

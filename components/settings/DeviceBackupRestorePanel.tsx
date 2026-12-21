@@ -209,6 +209,7 @@ export function DeviceBackupRestorePanel() {
         </> : <p>هذه الاستعادة معزولة فقط. يتطلب التفعيل توافق هوية النسخة وتهيئة وجهة كلاسك التجريبية.</p>}
       </div> : null}
       {status.phase === "failed" ? <p role="alert" className="text-sm text-red-800">{status.reason}</p> : null}
+      {(status.phase === "failed" || (status.phase === "complete" && !status.approved)) && <p className="text-sm text-slate-600">لاستعادة ملف آخر يلزم تجهيز قاعدة معزولة جديدة وفارغة ثم تحديث الصفحة. تبقى البيانات السابقة محفوظة.</p>}
       {error ? <p role="alert" className="text-sm text-red-800">{error}</p> : null}
     </section>
   );

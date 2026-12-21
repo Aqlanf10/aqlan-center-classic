@@ -27,6 +27,7 @@ export function portableRows(bytes: Uint8Array) {
   const { dataSql, sqlRowsStatementLines } = prepareBackupSql(sql);
   const rows: Row[] = [], repairs: Link[] = [], resets = new Set<string>();
   let floor = "", i = 0, fields = 0;
+  let writer: string | null = null;
   function take(pattern: RegExp) {
     pattern.lastIndex = i;
     const match = pattern.exec(dataSql);
@@ -92,11 +93,15 @@ export function portableRows(bytes: Uint8Array) {
     } else if (high && !floor) {
       floor = patientNumberSequenceRestoreSql(high[1], line.includes(" OR true)"));
       if (line !== floor) reject();
-    } else if (!/^SELECT aqlan_hold_restored_numbering\((?:NULL|'[a-f0-9-]{36}'::uuid)\);$/.test(line)) reject();
+    } else {
+      const hold = /^SELECT aqlan_hold_restored_numbering\((?:NULL|'([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})'::uuid)\);$/.exec(line);
+      if (!hold || writer !== null) reject();
+      writer = hold[1] ?? "";
+    }
     i = end + 1;
   }
   if (!rows.length || rows.length !== sqlRowsStatementLines || !rows.some(r => r.table === "users")) reject();
-  return { rows, repairs, resets, floor };
+  return { rows, repairs, resets, floor, writer };
 }
 
 export async function replayPortableRows(client: Client, plan: ReturnType<typeof portableRows>) {
@@ -133,4 +138,5 @@ export async function replayPortableRows(client: Client, plan: ReturnType<typeof
     await client.query(sequenceResets([name])[0]);
   }
   if (plan.floor) await client.query(plan.floor);
+  if (plan.writer) await client.query("SELECT aqlan_hold_restored_numbering($1::uuid)", [plan.writer]);
 }

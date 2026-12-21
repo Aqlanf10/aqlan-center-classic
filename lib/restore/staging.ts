@@ -233,21 +233,21 @@ export async function stagedRestore(options: StagedRestoreOptions): Promise<Stag
         }
         await client.query("SET CONSTRAINTS ALL DEFERRED");
         if (portable) {
-        await replayPortableRows(client, portable);
-        const { rows } = await client.query<{ storage_key: string; sha256: string; size_bytes: string }>(
-          "SELECT storage_key, sha256, size_bytes FROM patient_documents");
-        const attachments = new Map(validated.documents.map(d => [d.relativePath, d]));
-        for (const row of rows) {
-          const file = attachments.get(row.storage_key);
-          if (!file || file.sha256 !== row.sha256 || file.bytes.length !== Number(row.size_bytes)) {
-            throw new Error("Restored document has no matching verified attachment.");
+          await replayPortableRows(client, portable);
+          const { rows } = await client.query<{ storage_key: string; sha256: string; size_bytes: string }>(
+            "SELECT storage_key, sha256, size_bytes FROM patient_documents");
+          const attachments = new Map(validated.documents.map(d => [d.relativePath, d]));
+          for (const row of rows) {
+            const file = attachments.get(row.storage_key);
+            if (!file || file.sha256 !== row.sha256 || file.bytes.length !== Number(row.size_bytes)) {
+              throw new Error("Restored document has no matching verified attachment.");
+            }
           }
+          // A portable backup never grants access to its users.
+          await client.query("UPDATE users SET is_active = FALSE, permissions = NULL, password_hash = 'disabled-restore'");
+        } else {
+          await client.query(dataSql);
         }
-        // A portable backup never grants access to its users.
-        await client.query("UPDATE users SET is_active = FALSE, permissions = NULL, password_hash = 'disabled-restore'");
-      } else {
-        await client.query(dataSql);
-      }
         // Historical archives have no writer identity. Keep issuance held until recovery can prove provenance.
         await client.query("SELECT aqlan_hold_restored_numbering(NULL)");
         if (canonicalSource) {
