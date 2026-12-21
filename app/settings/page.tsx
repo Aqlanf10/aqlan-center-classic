@@ -493,9 +493,13 @@ export default function SettingsPage() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Link
-                      href="/settings/backup"
+                      href="/settings/backup#device-restore"
+                      title="إدارة النسخ والاستعادة"
                       className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-black text-navy-950 hover:bg-slate-50"
                     >
+                      استعادة من جهازي
+                    </Link>
+                    <Link href="/settings/backup" className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-black text-navy-950">
                       إدارة النسخ والاستعادة
                     </Link>
                     <button

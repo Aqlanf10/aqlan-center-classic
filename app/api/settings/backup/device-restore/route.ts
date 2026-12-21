@@ -1,11 +1,13 @@
 import { MAX_SIGNED_RESTORE_PROOF_BYTES } from "@/lib/restore/device-archive-trust";
 import { NextResponse } from "next/server";
 import { requireBackupAdminReadOnly } from "@/lib/backupReadOnly";
+import { verifyPassword } from "@/lib/auth";
 import { getPool } from "@/lib/db";
 import { verifySovereignOwnerOnClient } from "@/lib/patient-numbering-authority";
 import { BodyTooLargeError, readBoundedBody, readJsonBody } from "@/lib/http-body";
 import { DEVICE_RESTORE_CHUNK_BYTES, DEVICE_RESTORE_MAX_BYTES, deviceRestoreConfig } from "@/lib/restore/device-policy";
 import {
+  activeDeviceSelection, approveDeviceSelection, revertDeviceSelection, type RecoveryOwner,
   cancelDeviceRestoreUpload, DeviceRestoreError, deviceRestoreStatus,
   runDeviceRestore, sendDeviceRestoreChunk, startDeviceRestore,
 } from "@/lib/restore/device";
@@ -25,6 +27,19 @@ async function ownerId() {
   return auth.session.userId;
 }
 
+async function confirmOwner(actorId: number, password: unknown) {
+  if (await ownerId() !== actorId || typeof password !== "string" || !password || password.length > 512) {
+    throw new DeviceRestoreError(403, "أكّد هويتك بكلمة مرور المالك.");
+  }
+  const { rows } = await getPool().query(
+    "SELECT id, username, password_hash, permissions FROM users WHERE id=$1 AND is_active AND role='admin'", [actorId]);
+  const owner = rows[0] as RecoveryOwner | undefined;
+  if (!owner || !await verifyPassword(password, owner.password_hash)) {
+    throw new DeviceRestoreError(403, "تعذّر تأكيد هوية المالك.");
+  }
+  return owner;
+}
+
 function failure(error: unknown) {
   if (error instanceof DeviceRestoreError) return respond({ message: error.message }, error.status);
   if (error instanceof BodyTooLargeError) return respond({ message: "جزء الرفع يتجاوز الحجم المسموح." }, 413);
@@ -35,10 +50,13 @@ function failure(error: unknown) {
 export async function GET() {
   try {
     const actorId = await ownerId();
+    if (process.env.DEVICE_RESTORE_ACTIVE_ID) {
+      return respond(await activeDeviceSelection(actorId) ?? { available: false });
+    }
     const config = deviceRestoreConfig();
     if (!config) return respond({ available: false });
     const status = await deviceRestoreStatus(config, actorId).catch(() => null);
-    return status ? respond({ available: true, legacyBytes: config.bytes || undefined, acceptsSignedProof: config.trustedKeys.size > 0, maxBytes: DEVICE_RESTORE_MAX_BYTES, proofMaxBytes: MAX_SIGNED_RESTORE_PROOF_BYTES, chunkBytes: DEVICE_RESTORE_CHUNK_BYTES, ...status })
+    return status ? respond({ available: true, portable: config.portable, legacyBytes: config.bytes || undefined, acceptsSignedProof: config.trustedKeys.size > 0, maxBytes: DEVICE_RESTORE_MAX_BYTES, proofMaxBytes: MAX_SIGNED_RESTORE_PROOF_BYTES, chunkBytes: DEVICE_RESTORE_CHUNK_BYTES, ...status })
       : respond({ available: false });
   } catch (error) { return failure(error); }
 }
@@ -52,10 +70,13 @@ export async function POST(request: Request) {
     }
     const actorId = await ownerId();
     const config = deviceRestoreConfig();
-    if (!config) return respond({ message: "وجهة استعادة معزولة أو نسخة معتمدة غير مهيأة." }, 503);
+    if (!config && !process.env.DEVICE_RESTORE_ACTIVE_ID) return respond({ message: "وجهة الاستعادة غير مهيأة." }, 503);
     const action = request.headers.get("x-aqlan-restore-action");
     const contentType = request.headers.get("content-type")?.split(";")[0]?.toLowerCase();
-    if (action === "chunk" && contentType === "application/octet-stream") {
+    if ((!config || process.env.DEVICE_RESTORE_ACTIVE_ID) && action !== "revert") {
+      throw new DeviceRestoreError(409, "ارجع إلى قاعدة كلاسك السابقة قبل طلب استعادة جديدة.");
+    }
+    if (config && action === "chunk" && contentType === "application/octet-stream") {
       const offset = request.headers.get("x-aqlan-restore-offset") ?? "";
       if (!/^(0|[1-9]\d{0,9})$/.test(offset)) return respond({ message: "موضع الجزء غير صالح." }, 400);
       const id = request.headers.get("x-aqlan-restore-id") ?? "";
@@ -68,7 +89,17 @@ export async function POST(request: Request) {
       throw new DeviceRestoreError(400, "طلب غير صالح.");
     });
     if (!body || typeof body !== "object") return respond({ message: "طلب غير صالح." }, 400);
+    if (action === "revert" && body.confirm === "restore-original" && typeof body.id === "string") {
+      return respond(await revertDeviceSelection(actorId, body.id, () => confirmOwner(actorId, body.password)));
+    }
+    if (!config) throw new DeviceRestoreError(409, "خيار الاستعادة غير متاح.");
+    if (action === "activate" && body.confirm === "activate-verified" && typeof body.id === "string") {
+      return respond(await approveDeviceSelection(config, actorId, body.id, () => confirmOwner(actorId, body.password)));
+    }
     if (action === "start" && typeof body.bytes === "number") {
+      if (body.fileDigest !== undefined) {
+        return respond(await startDeviceRestore(config, actorId, body.bytes, body.proof, body.fileDigest));
+      }
       return respond(await startDeviceRestore(config, actorId, body.bytes, body.proof));
     }
     if (typeof body.id === "string" && action === "cancel") {

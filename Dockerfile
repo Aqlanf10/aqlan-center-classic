@@ -51,6 +51,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 # Explicitly packaged read-only operator command; never part of server startup.
 COPY --from=builder --chown=nextjs:nodejs /app/.preflight ./preflight
+COPY --chown=root:root lib/restore/selection.mjs scripts/start-classic-recovery.mjs /app/
 COPY --chown=root:root docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 

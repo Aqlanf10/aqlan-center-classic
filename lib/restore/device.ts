@@ -6,6 +6,7 @@ import { Client } from "pg";
 import { restoreClientConfigFor } from "./client-config";
 import { DEVICE_RESTORE_CHUNK_BYTES, DEVICE_RESTORE_MAX_BYTES, DEVICE_RESTORE_MAX_TAR_BYTES, type deviceRestoreConfig } from "./device-policy";
 import { MAX_SIGNED_RESTORE_PROOF_BYTES, verifyDeviceArchiveProof, type DeviceArchiveProof } from "./device-archive-trust";
+import { authorizeSelection, isClassicTrial, recoveryTargetKey } from "./selection.mjs";
 import { stagedRestore } from "./staging";
 
 type Config = NonNullable<ReturnType<typeof deviceRestoreConfig>>;
@@ -21,6 +22,8 @@ type State = {
   invoices?: number;
   eligible?: boolean;
   approved?: boolean;
+  approvedAt?: string;
+  selection?: string;
   updatedAt: string;
   documentsVerified?: number;
   tablesCount?: number;
@@ -31,7 +34,7 @@ export class DeviceRestoreError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
-export async function privateRestoreRoot(config: Config) {
+export async function privateRestoreRoot(config: Pick<Config, "root">) {
   const root = await realpath(config.root);
   const info = await lstat(root);
   if (root !== config.root || !info.isDirectory() || (info.mode & 0o077) !== 0 ||
@@ -74,7 +77,7 @@ async function underLock<T>(root: string, work: () => Promise<T>) {
 const now = () => new Date().toISOString();
 
 function targetKey(config: Config) {
-  return createHash("sha256").update(config.url).update(config.tls?.rootCertPem ?? "").digest("hex");
+  return recoveryTargetKey(config.url, config.tls?.rootCertPem);
 }
 function authorizedArchive(config: Config, state: State) {
   if (state.portableBytes !== undefined) {
@@ -279,7 +282,12 @@ export async function runDeviceRestore(config: Config, actorId: number, id: stri
       if (!result.ok) throw new DeviceRestoreError(422, result.validationErrors.length
         ? "فشل التحقق من بنية النسخة أو بصمات مرفقاتها."
         : "تعذّرت الاستعادة إلى الهدف المعزول. لم تُبدَّل قاعدة البرنامج.");
-      await save(root, { ...current, phase: "complete", updatedAt: now(),
+      const summary = current.portableBytes ? await recoverySummary(config) : {};
+      await save(root, { ...current, phase: "complete", updatedAt: now(), ...summary,
+        eligible: Boolean(current.portableBytes && !result.restoreHold && result.verification.criticalProbeOk &&
+          result.verification.migrationConsistent && isClassicTrial(process.env) &&
+          process.env.DEVICE_RESTORE_FORCE_ORIGINAL !== "true" && process.env.RAILWAY_VOLUME_MOUNT_PATH &&
+          root.startsWith(process.env.RAILWAY_VOLUME_MOUNT_PATH + "/")),
         documentsVerified: result.documentsVerified, tablesCount: result.verification.tablesCount });
     } catch (error) {
       await save(root, { ...current, phase: "failed", updatedAt: now(), reason: error instanceof DeviceRestoreError
@@ -288,5 +296,90 @@ export async function runDeviceRestore(config: Config, actorId: number, id: stri
       await existsOrNull(() => unlink(archive));
     }
     return deviceRestoreStatus(config, actorId);
+  });
+}
+
+async function recoverySummary(config: Config) {
+  const client = new Client(restoreClientConfigFor(config.url, config.tls));
+  try {
+    await client.connect();
+    const { rows: [row] } = await client.query(
+      "SELECT (SELECT count(*)::int FROM patients) AS patients, (SELECT count(*)::int FROM invoices) AS invoices");
+    if (!row) throw new DeviceRestoreError(409, "تعذّر التحقق من أعداد السجلات.");
+    return { patients: row.patients, invoices: row.invoices };
+  } finally { await client.end().catch(() => {}); }
+}
+
+export interface RecoveryOwner {
+  id: number; username: string; password_hash: string; permissions: string | null;
+}
+
+// Only a separate, explicit decision after the isolated load can arm startup.
+// Never transfer an archived password, grant or owner binding to the live login.
+export async function approveDeviceSelection(config: Config, actorId: number, id: string,
+  recheck: () => Promise<RecoveryOwner>) {
+  const root = await privateRestoreRoot(config);
+  return underLock(root, async () => {
+    const state = await readState(root);
+    if (!state || !state.eligible || !state.portableBytes || state.phase !== "complete" || state.approved ||
+        state.actorId !== actorId || state.id !== id || !authorizedArchive(config, state) ||
+        process.env.DEVICE_RESTORE_ACTIVE_ID || process.env.DEVICE_RESTORE_FORCE_ORIGINAL === "true") {
+      throw new DeviceRestoreError(409, "هذه النسخة غير جاهزة للتفعيل.");
+    }
+    const selected = authorizeSelection(process.env, { ...state, approvedAt: now() });
+    const owner = await recheck();
+    if (owner.id !== actorId) throw new DeviceRestoreError(403, "تغيّرت جلسة المالك.");
+    const client = new Client(restoreClientConfigFor(config.url, config.tls));
+    try {
+      await client.connect();
+      await client.query("BEGIN");
+      await client.query("LOCK TABLE users, staff_owner_bindings IN EXCLUSIVE MODE");
+      const { rows: [check] } = await client.query(
+        "SELECT (SELECT count(*)::int FROM patients) AS patients, (SELECT count(*)::int FROM invoices) AS invoices, " +
+        "EXISTS (SELECT 1 FROM users WHERE is_active AND id<>$1) AS extra, " +
+        "EXISTS (SELECT 1 FROM staff_owner_bindings WHERE owner_user_id<>$1) AS conflict", [owner.id]);
+      if (!check || check.extra || check.conflict || check.patients !== state.patients || check.invoices !== state.invoices) {
+        throw new DeviceRestoreError(409, "تغيّر الهدف منذ الفحص. لم يُفعّل.");
+      }
+      const user = await client.query(
+        "UPDATE users SET password_hash=$1, role='admin', is_active=TRUE, permissions=$2 " +
+        "WHERE id=$3 AND username=$4 RETURNING id", [owner.password_hash, owner.permissions, owner.id, owner.username]);
+      if (user.rowCount !== 1) throw new DeviceRestoreError(409,
+        "لم يتطابق حساب المالك في النسخة مع حساب كلاسك. يلزم ربط الهوية قبل التفعيل.");
+      await client.query("INSERT INTO staff_owner_bindings(singleton_id,owner_user_id,verified_by) VALUES (1,$1,'verified:classic-recovery') ON CONFLICT (singleton_id) DO NOTHING", [owner.id]);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally { await client.end().catch(() => {}); }
+    await save(root, selected);
+    return deviceRestoreStatus(config, actorId);
+  });
+}
+
+export async function activeDeviceSelection(actorId: number) {
+  const id = process.env.DEVICE_RESTORE_ACTIVE_ID;
+  if (!id || !isClassicTrial(process.env)) return null;
+  const root = await privateRestoreRoot({ root: process.env.DEVICE_RESTORE_PRIVATE_DIR! });
+  const state = await readState(root);
+  if (!state || state.id !== id || state.actorId !== actorId || state.phase !== "complete") {
+    throw new DeviceRestoreError(409, "تعذّر مطابقة النسخة النشطة.");
+  }
+  return { available: true, phase: "active", id, patients: state.patients,
+    invoices: state.invoices, documentsVerified: state.documentsVerified, rollbackPending: !state.approved };
+}
+
+export async function revertDeviceSelection(actorId: number, id: string, recheck: () => Promise<RecoveryOwner>) {
+  if (!isClassicTrial(process.env)) throw new DeviceRestoreError(403, "الرجوع مخصص لكلاسك التجريبي.");
+  const root = await privateRestoreRoot({ root: process.env.DEVICE_RESTORE_PRIVATE_DIR! });
+  return underLock(root, async () => {
+    const state = await readState(root);
+    if (!state || !state.approved || state.phase !== "complete" || state.actorId !== actorId || state.id !== id ||
+      (process.env.DEVICE_RESTORE_ACTIVE_ID && id !== process.env.DEVICE_RESTORE_ACTIVE_ID)) {
+      throw new DeviceRestoreError(409, "لم يعد طلب الرجوع صالحًا.");
+    }
+    if ((await recheck()).id !== actorId) throw new DeviceRestoreError(403, "تغيّرت جلسة المالك.");
+    await save(root, { ...state, approved: false, selection: undefined, updatedAt: now() });
+    return { rollbackPending: Boolean(process.env.DEVICE_RESTORE_ACTIVE_ID) };
   });
 }

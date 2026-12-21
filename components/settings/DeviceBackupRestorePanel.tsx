@@ -6,13 +6,20 @@ import { useEffect, useRef, useState } from "react";
 const endpoint = "/api/settings/backup/device-restore";
 type Status = {
   available?: boolean;
+  portable?: boolean;
+  patients?: number;
+  invoices?: number;
+  eligible?: boolean;
+  approved?: boolean;
+  rollbackPending?: boolean;
+  portableUpload?: boolean;
   bytes?: number;
   legacyBytes?: number;
   maxBytes?: number;
   acceptsSignedProof?: boolean;
   chunkBytes?: number;
   id?: string;
-  phase?: "idle" | "uploading" | "restoring" | "complete" | "failed";
+  phase?: "idle" | "uploading" | "restoring" | "complete" | "failed" | "active";
   received?: number;
   tablesCount?: number;
   documentsVerified?: number;
@@ -32,6 +39,8 @@ function requestAction(action: string, data: Record<string, unknown>): Promise<S
 
 export function DeviceBackupRestorePanel() {
   const [status, setStatus] = useState<Status | null>(null);
+  const [password, setPassword] = useState("");
+  const [notice, setNotice] = useState("جارٍ التحقق من صلاحية الاستعادة…");
   const [file, setFile] = useState<File | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -51,10 +60,13 @@ export function DeviceBackupRestorePanel() {
     const check = async () => {
       try {
         const response = await fetch(endpoint, { cache: "no-store" });
-        if ([401, 403].includes(response.status)) { if (live) setStatus(null); return; }
+        if ([401, 403].includes(response.status)) { if (live) {
+          setStatus(null);
+          setNotice(response.status === 401 ? "سجّل الدخول بحساب المالك لرفع نسخة من الجهاز." : "استعادة الملفات متاحة لحساب المالك الموثّق فقط.");
+        } return; }
         const next = await getStatus(response);
         if (live) setStatus(next);
-      } catch { /* Aside from a user action, don't interrupt the existing backup screen. */ }
+      } catch { if (live) setNotice("تعذّر تحميل خدمة الاستعادة. حدّث الصفحة للمحاولة مجددًا."); }
     };
     void check();
     const timer = status?.phase === "restoring" ? setInterval(() => void check(), 4000) : undefined;
@@ -70,10 +82,13 @@ export function DeviceBackupRestorePanel() {
       if (!status.maxBytes || archive.size < 1 || archive.size > status.maxBytes) {
         throw new Error("حجم ملف النسخة يتجاوز الحد المسموح.");
       }
-      if (!proof && archive.size !== status.legacyBytes) {
+      if (!proof && !status.portable && archive.size !== status.legacyBytes) {
         throw new Error("اختر ملفًا موقّعًا من مصدر النسخة، أو نسخة قديمة معتمدة مسبقًا.");
       }
-      const started = await requestAction("start", { bytes: archive.size, ...(proof ? { proof } : {}) });
+      const fileDigest = !proof && status.portable
+        ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await archive.arrayBuffer())))
+          .map(byte => byte.toString(16).padStart(2, "0")).join("") : undefined;
+      const started = await requestAction("start", { bytes: archive.size, ...(proof ? { proof } : { fileDigest }) });
       if (!started.id) throw new Error("لم يبدأ رفع النسخة.");
       let offset = started.received ?? 0;
       setProgress(offset); setStatus({ ...status, ...started });
@@ -114,21 +129,38 @@ export function DeviceBackupRestorePanel() {
     } finally { setBusy(false); }
   }
 
-  if (!status) return null;
+  async function selectDatabase(action: "activate" | "revert") {
+    if (!status?.id || busy || !confirmed || !password) return;
+    setBusy(true); setError(""); setPassword(""); setConfirmed(false);
+    try {
+      await requestAction(action, { id: status.id, confirm: action === "activate" ? "activate-verified" : "restore-original", password });
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "تعذّر تأكيد القرار. تحقّق من الحالة قبل المحاولة مجددًا.");
+    } finally { setBusy(false); }
+  }
+
+  if (!status) return <section id="device-restore" className="mb-4 rounded-2xl border bg-white p-4">
+    <h2 className="font-black">استعادة من جهازك</h2><p role="status" className="mt-2 text-sm">{notice}</p>
+  </section>;
+  const active = status.phase === "active";
+  const reverting = active || Boolean(status.approved);
   const completeUpload = status.phase === "uploading" && status.received === status.bytes;
   const canUpload = status.phase === "idle" || (status.phase === "uploading" && !completeUpload);
   return (
-    <section className="mb-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+    <section id="device-restore" className="mb-4 scroll-mt-28 space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
       <h2 className="text-sm font-black text-navy-950">استعادة من ملف جهازك</h2>
-      <p className="text-sm text-slate-700">للمالك فقط. تستعيد النسخة في قاعدة ومجلد معزولين، دون استبدال بيانات البرنامج أو نقل حق إصدار أرقام الملفات.</p>
-      {!status.available ? <p className="text-sm text-amber-800">غير متاحة الآن: يلزم تجهيز وجهة معزولة واعتماد بصمة النسخة قبل رفعها.</p> : null}
+      <p className="text-sm text-slate-700">للمالك فقط. تُفحص النسخة في قاعدة ومجلد منفصلين. تشغيلها يتطلب تأكيدًا آخر ولا ينقل حق إصدار أرقام الملفات.</p>
+      {!status.available ? <p className="text-sm text-amber-800">تعذّر فتح وجهة الاستعادة المعزولة. راجع إعداد الوجهة ومساحة التخزين ثم حدّث الصفحة.</p> : null}
       {status.available && canUpload ? <>
         <label className="block space-y-1 text-sm">
           <span>النسخة الموحّدة (البيانات والأشعّة)</span>
-          {status.acceptsSignedProof ? <span className="block text-slate-600">
+          {status.portable ? <span className="block text-slate-600">
+            اختر أي نسخة كاملة من ميني أو كلاسك بصيغة tar.gz حتى 192 ميجابايت. تُحسب البصمة تلقائيًا. ملف SQL وحده لا يضم المرفقات.
+          </span> : status.acceptsSignedProof ? <span className="block text-slate-600">
             اختر ملف aqlanrestore الموقّع من مصدر موثوق، دون تقييد بتاريخ النسخة. تقبل ملفات tar.gz القديمة المعتمدة مسبقًا فقط.
           </span> : null}
-          <input ref={input} className="block w-full min-w-0" type="file" accept={status.acceptsSignedProof ? ".aqlanrestore,.tar.gz" : ".tar.gz"} disabled={busy}
+          <input ref={input} className="block w-full min-w-0 text-sm file:me-3 file:rounded-xl file:border-0 file:bg-navy-950 file:px-4 file:py-2.5 file:font-bold file:text-white" aria-label="اختيار نسخة احتياطية من جهازي" type="file" accept={status.acceptsSignedProof ? ".aqlanrestore,.tar.gz" : ".tar.gz"} disabled={busy}
             onChange={(e) => { setFile(e.target.files?.[0] ?? null); setConfirmed(false); setError(""); }} />
         </label>
         <label className="flex gap-2 text-sm"><input type="checkbox" disabled={busy} checked={confirmed}
@@ -153,6 +185,29 @@ export function DeviceBackupRestorePanel() {
       {status.phase === "complete" ? <p role="status" className="text-sm text-emerald-800">
         اكتملت الاستعادة المعزولة: {status.tablesCount} جدولًا و{status.documentsVerified} مرفقًا تم التحقق منه. لم تُبدَّل قاعدة البرنامج ولم يُفعّل الترقيم.
       </p> : null}
+      {status.phase === "complete" || active ? <div className="space-y-3 rounded-xl bg-slate-50 p-3 text-sm">
+        {typeof status.patients === "number" && <p>المرضى {status.patients} · الفواتير {status.invoices} · المرفقات {status.documentsVerified}</p>}
+        {active && <p className="font-black">تعمل شاشات كلاسك على النسخة المستعادة.</p>}
+        {status.approved && <p role="status">سُجّل قرار التفعيل. يلزم إيقاف العمل وإعادة تشغيل خدمة كلاسك في نافذة الصيانة لتطبيقه.</p>}
+        {status.rollbackPending ? <p role="status">سُجّل الرجوع. أعد تشغيل الخدمة للعودة إلى القاعدة والمرفقات السابقة.</p> :
+        active || status.eligible ? <>
+          <p>{active ? "بعد إعادة التشغيل ستعود إلى بيانات ما قبل التفعيل. التعديلات على النسخة المستعادة تبقى منفصلة ولن تندمج تلقائيًا." :
+            status.approved ? "يمكنك سحب الموافقة قبل إعادة التشغيل." :
+            "بعد التأكيد وإعادة تشغيل الخدمة ستفتح الشاشات على النسخة المستعادة بحساب مالك كلاسك. تبقى حسابات النسخة معطّلة والترقيم محجوزًا، وتبقى قاعدة كلاسك السابقة ومرفقاتها للرجوع."}</p>
+          <label className="block font-bold">كلمة مرور مالك كلاسك
+            <input type="password" autoComplete="current-password" className="mt-1 block w-full max-w-sm rounded-lg border p-2"
+              disabled={busy} value={password} onChange={e => setPassword(e.target.value)} />
+          </label>
+          <label className="flex items-center gap-2"><input type="checkbox" disabled={busy}
+            checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+            {active ? "أؤكد العودة إلى قاعدة كلاسك السابقة." : status.approved ? "أؤكد إلغاء التفعيل المعلّق." : "راجعت الأعداد وأؤكد اعتماد هذه النسخة للعمل بعد إعادة التشغيل."}
+          </label>
+          <button type="button" disabled={busy || !confirmed || !password} onClick={() => void selectDatabase(reverting ? "revert" : "activate")}
+            className="rounded-xl bg-navy-950 px-4 py-2.5 font-black text-white disabled:opacity-50">
+            {active ? "الرجوع إلى بياناتي السابقة" : status.approved ? "إلغاء قرار التفعيل" : "اعتماد النسخة للعمل في كلاسك"}
+          </button>
+        </> : <p>هذه الاستعادة معزولة فقط. يتطلب التفعيل توافق هوية النسخة وتهيئة وجهة كلاسك التجريبية.</p>}
+      </div> : null}
       {status.phase === "failed" ? <p role="alert" className="text-sm text-red-800">{status.reason}</p> : null}
       {error ? <p role="alert" className="text-sm text-red-800">{error}</p> : null}
     </section>

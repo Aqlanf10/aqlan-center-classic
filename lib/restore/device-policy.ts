@@ -1,4 +1,5 @@
 import path from "node:path";
+import { isClassicTrial } from "./selection.mjs";
 import { readTrustedDeviceArchiveKeys } from "./device-archive-trust";
 import { databaseProjectScope } from "../database-scope";
 import { resolveBackupDirectory } from "../backupVolume";
@@ -20,10 +21,7 @@ export function deviceRestoreConfig(env: Env = process.env) {
         (classification && classification !== "staging")) return null;
   } else if (classification !== "test") return null;
   // Only the isolated Classic trial may accept writer-format files without an external signature.
-  const portable = hosted ? env.RAILWAY_ENVIRONMENT_NAME === "classic-test" &&
-    env.RAILWAY_PROJECT_ID === "2e4d5c88-e954-45b2-b714-b17d497ada4e" &&
-    env.RAILWAY_ENVIRONMENT_ID === "aaa30ab0-259a-4799-949c-49aac83f3f32"
-    : env.DEVICE_RESTORE_PORTABLE === "true";
+  const portable = hosted ? isClassicTrial(env) : env.DEVICE_RESTORE_PORTABLE === "true";
   const digest = env.DEVICE_RESTORE_TRUSTED_SHA256 ?? "";
   const bytes = Number(env.DEVICE_RESTORE_TRUSTED_BYTES);
   const hasLegacyPin = env.DEVICE_RESTORE_TRUSTED_SHA256 !== undefined || env.DEVICE_RESTORE_TRUSTED_BYTES !== undefined;
