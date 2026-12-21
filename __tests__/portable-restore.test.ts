@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -72,11 +73,16 @@ it.skipIf(process.platform === "win32")("switches one verified database/document
     const active = await selectedEnvironment(env);
     expect(active).toMatchObject({ DATABASE_URL: url, DOCUMENTS_DIR: docs, DEVICE_RESTORE_ACTIVE_ID: id, CLINIC_OWNER_USER_ID: "11" });
     expect(active?.SESSION_SECRET).not.toEqual(env.SESSION_SECRET);
+    const launch = () => JSON.parse(execFileSync(process.execPath, ["--import", "./scripts/start-classic-recovery.mjs",
+      "-e", "console.log(JSON.stringify([process.env.DATABASE_URL,process.env.DOCUMENTS_DIR,process.env.DATABASE_SCHEMA_MODE]))"],
+      { env, encoding: "utf8" }));
+    expect(launch()).toEqual([url, docs, "migrations"]);
     expect(await selectedEnvironment({ ...env, DEVICE_RESTORE_FORCE_ORIGINAL: "true" })).toBeNull();
     await expect(selectedEnvironment({ ...env, DEVICE_RESTORE_DATABASE_URL: url + "2" })).rejects.toThrow();
     await save({ ...decision, actorId: 12 });
     await expect(selectedEnvironment(env)).rejects.toThrow();
     await save({ ...decision, approved: false });
+    expect(launch()).toEqual([env.DATABASE_URL, env.DOCUMENTS_DIR, null]);
     expect(await selectedEnvironment(env)).toBeNull();
   } finally { await rm(root, { recursive: true, force: true }); }
 });
