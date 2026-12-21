@@ -140,6 +140,14 @@ describe("بوابات CI الإلزامية لا تختفي صامتًا (ال�
     }
   });
 
+  it("يمرّر رمز قراءة النشرات إلى خطوة تدقيق التبعيات وحدها بالاسم الذي يقرأه المدقّق", () => {
+    const audit = ciYaml.split(/^ {6}- name: /m).find((step) => /^Dependency audit\s*$/m.test(step));
+    expect(audit).toContain("run: npm run ci:audit");
+    expect(audit).toMatch(/^ {10}AQLAN_ADVISORY_READ_TOKEN: \$\{\{ github\.token \}\}\s*$/m);
+    expect(audit).not.toMatch(/^\s*GITHUB_TOKEN:/m);
+    expect(ciYaml.match(/AQLAN_ADVISORY_READ_TOKEN:/g)).toHaveLength(1);
+  });
+
   it("القائمة نفسها تعرّف البوابات الأساسية للعقد", () => {
     expect(REQUIRED_CI_GATES).toEqual(expect.arrayContaining([
       "npm run test:postgres",

@@ -106,7 +106,7 @@ jobs:
         # may receive a disposition after independent fail-closed verification;
         # every other advisory, malformed report or failed lookup blocks.
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          AQLAN_ADVISORY_READ_TOKEN: ${{ github.token }}
         run: npm run ci:audit
 
       - name: Upload exact dependency audit evidence
