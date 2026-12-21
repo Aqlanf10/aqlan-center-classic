@@ -27,6 +27,8 @@ try {
     let releaseFirst;
     const held = new Promise(resolve => { releaseFirst = resolve; });
     const received = [];
+    // The standalone host has no session provider. Simulate the server's tab grants explicitly.
+    const permissions = { "ortho.tab.sessions": true, "ortho.tab.analysis": false };
     const origin = "http://ortho-fixture.test";
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
@@ -35,7 +37,7 @@ try {
       if (url.pathname === "/bundle.js") return route.fulfill({ contentType: "text/javascript", body: Buffer.from(outputFiles[0].contents) });
       if (url.pathname === "/api/ortho") return route.fulfill({ json: { cases: [{ id: 1, patientId: 1, status: "active", appliance: "fixed_metal", phase: "leveling", arches: "both", slot: "022" }] } });
       if (url.pathname !== "/api/ortho/1/workspace") return route.fulfill({ json: {} });
-      if (route.request().method() === "GET") return route.fulfill({ json: { caseId: 1, patientId: 1, version: saved.workspaceVersion, workspace: saved, permissions: {}, blindEntryMode: false } });
+      if (route.request().method() === "GET") return route.fulfill({ json: { caseId: 1, patientId: 1, version: saved.workspaceVersion, workspace: saved, permissions, blindEntryMode: false } });
       const command = route.request().postDataJSON();
       received.push(command);
       if (received.length === 1) await held;
@@ -48,6 +50,10 @@ try {
     await page.getByText(/لم تُفتح حالة بديلة/).waitFor();
     assert.equal(await page.getByTestId("unified-ortho-sessions").count(), 0);
     await page.goto(origin + "/?tab=ceph&orthoCaseId=1");
+    await page.getByTestId("unified-ortho-sessions").waitFor();
+    assert.equal(await page.getByRole("button", { name: "القياسات والتحليلات", exact: true }).count(), 0);
+    permissions["ortho.tab.analysis"] = true;
+    await page.reload();
     await page.getByRole("button", { name: "القياسات والتحليلات", exact: true, pressed: true }).waitFor();
     await page.goto(origin + "/?tab=treatment&sub=ortho&orthoCaseId=1");
     await page.getByTestId("unified-ortho-sessions").waitFor();

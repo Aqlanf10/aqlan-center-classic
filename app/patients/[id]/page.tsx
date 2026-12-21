@@ -381,10 +381,10 @@ function PatientFileWorkspace({ id, initialSearch, checkoutVisitRequest }: {
     }
   };
   const canStartTreatmentEntry = summary?.canSeeFinancial === true && !!session && canHandleMoney(session.role);
-  const openExistingAccount = () => {
+  const openExistingAccount = (orthoCaseId: number) => {
     if (liveAlertOwner.current !== alertOwner || fileOwner !== alertOwner || file?.patient.id !== Number(id) || !summary?.canSeeFinancial) return false;
     // Review existing sources without opening a new invoice/agreement chooser.
-    return goTo("account");
+    return openClinicalContext({ patientId: file.patient.id, orthoCaseId }, "account");
   };
   const openTreatmentEntry = () => {
     if (liveAlertOwner.current !== alertOwner || fileOwner !== alertOwner || file?.patient.id !== Number(id) || !canStartTreatmentEntry) return false;

@@ -101,7 +101,7 @@ export function OrthoCoreStudioHost({
   patientId: number;
   context?: ClinicalNavigationContext;
   onContextChange?: (context: ClinicalNavigationContext) => unknown;
-  onOpenAccount?: () => unknown;
+  onOpenAccount?: (orthoCaseId: number) => unknown;
   patientSections?: Partial<Record<"files" | "summary" | "lab", (caseId: number) => void>>;
   onClinicalChange?: () => void;
   onNavigationGuardChange?: (guard: () => boolean) => () => void;
@@ -246,7 +246,9 @@ export function OrthoCoreStudioHost({
         if (!res.ok) {
           throw new Error(data.message || "تعذّر تحميل مساحة التقويم المتقدمة.");
         }
-        if ((data.caseId !== caseId || data.patientId !== patientId || !data.workspace)) {
+        if (data.caseId !== caseId || data.patientId !== patientId || !data.workspace ||
+          (data.workspace.caseNumericId != null && data.workspace.caseNumericId !== caseId) ||
+          (data.workspace.patientNumericId != null && data.workspace.patientNumericId !== patientId)) {
           throw new Error("بيانات التقويم لا تطابق الحالة المطلوبة.");
         }
         setWorkspaceData(data);
@@ -469,6 +471,7 @@ export function OrthoCoreStudioHost({
     ? session.isOwner || session.capabilities?.includes("clinical.ortho.edit")
     : session?.role === "admin" || session?.role === "doctor";
   const canLinkPlan = !!canEditCase;
+  const canBook = !session?.canonical || session.isOwner || session.capabilities?.includes("appointments.create");
   const showMoney = session?.canonical
     ? session.isOwner || session.capabilities?.includes("finance.invoices.view") === true
     : Boolean(session?.role && canViewMoney(session.role as never));
@@ -514,14 +517,14 @@ export function OrthoCoreStudioHost({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          {canBook && <button
             type="button"
             onClick={() => setShowBookingModal(true)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50 px-3 py-1.5 text-xs font-bold text-navy-900 hover:bg-navy-100"
           >
             <CalendarPlus className="h-3.5 w-3.5 text-brand-orange" />
             <span>حجز موعد شدّة / متابعة</span>
-          </button>
+          </button>}
 
           {session?.role !== "assistant" && (
             <Link
@@ -575,7 +578,7 @@ export function OrthoCoreStudioHost({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             {/* Next Appointment Sync */}
-            <button
+            {canBook && <button
               type="button"
               onClick={() => setShowBookingModal(true)}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-bold transition-colors ${
@@ -590,7 +593,7 @@ export function OrthoCoreStudioHost({
                   ? `الموعد القادم: ${workspaceData.workspace.nextAppointmentDate}`
                   : "بلا موعد متابعة قادم — اضغط للحجز"}
               </span>
-            </button>
+            </button>}
 
             {/* Current Archwires Synced with /ortho */}
             {(activeCase.upperWire || activeCase.lowerWire) && (
@@ -836,7 +839,7 @@ export function OrthoCoreStudioHost({
               {onOpenAccount && (
                 <button
                   type="button"
-                  onClick={() => onOpenAccount()}
+                  onClick={() => onOpenAccount(activeCase.id)}
                   className="text-[11px] font-bold text-navy-800 underline"
                 >
                   فتح الحساب المالي للمريض ←
