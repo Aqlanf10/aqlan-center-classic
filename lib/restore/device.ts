@@ -124,17 +124,10 @@ export async function deviceRestoreStatus(config: Config, actorId: number) {
   const root = await privateRestoreRoot(config);
   const state = await readState(root);
   if (!state || state.actorId !== actorId) return { phase: "idle" as const };
-  if (config.portable && !state.approved && (state.phase === "failed" ||
-      (state.phase === "complete" && (!state.targetKey || state.targetKey !== targetKey(config))))) {
-    try {
-      await assertReadyDeviceRestoreTarget(config);
-      return { phase: "idle" as const };
-    } catch (error) {
-      if (state.phase === "failed" && error instanceof DeviceRestoreError) {
-        // Never let a stale failure hide the file picker. Start rechecks before accepting bytes.
-        return { phase: "failed" as const, reason: error.message, id: state.id };
-      }
-    }
+  if (config.portable && !state.approved && (state.phase === "complete" || state.phase === "failed") &&
+      (!state.targetKey || state.targetKey !== targetKey(config))) {
+    const empty = await assertReadyDeviceRestoreTarget(config).then(() => true, () => false);
+    if (empty) return { phase: "idle" as const };
   }
   const archive = authorizedArchive(config, state);
   if (!archive) return { phase: "idle" as const };
@@ -204,7 +197,7 @@ export async function startDeviceRestore(config: Config, actorId: number, size: 
     let current = await readState(root);
     if (current && !current.approved && (current.phase === "complete" || current.phase === "failed") &&
         "portable" in selected && current.actorId === actorId && !process.env.DEVICE_RESTORE_ACTIVE_ID &&
-        (current.phase === "failed" || !current.targetKey || current.targetKey !== targetKey(config))) {
+        (!current.targetKey || current.targetKey !== targetKey(config))) {
       await assertReadyDeviceRestoreTarget(config);
       await rename(files(root).state, path.join(root, "previous-" + randomUUID() + ".json"));
       current = null;
