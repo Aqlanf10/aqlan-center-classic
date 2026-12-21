@@ -84,7 +84,8 @@ describe.each([false, true])("Ceph page authorization (RSC=%s)", (rsc) => {
     const study = await authedGet(`/api/ceph/${first}`, h.sessions[role]);
     expect(study.status).toBe(200);
     const saved = await study.text();
-    expect(JSON.parse(saved).analysis).toMatchObject({ id: first, patientId });
+    // The legacy endpoint returns PostgreSQL BIGSERIAL study IDs as decimal strings and INTEGER patient IDs as numbers.
+    expect(JSON.parse(saved).analysis).toMatchObject({ id: String(first), patientId });
     for (const marker of [diagnosisMarker, landmarkMarker]) expect(saved).toContain(marker);
     expect(saved).not.toContain(otherPatientMarker);
     expect((await payload(compare(first, second, patientId), role, rsc)).includes(patientMarker)).toBe(true);
