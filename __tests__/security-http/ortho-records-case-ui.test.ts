@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { Client } from "pg";
@@ -162,16 +165,14 @@ async function fixture(width: number) {
     const panel = card.getByTestId("ortho-records-grid"); await panel.waitFor(); return panel;
   };
   const open = async () => {
-    await page.goto(`${baseUrl}/patients/${patient}?tab=treatment&sub=ortho`, { waitUntil: "domcontentloaded" });
-    if (width < 640) {
-      await page.getByTestId("patient-treatment-section").waitFor();
-      await expect.poll(() => page.getByTestId("patient-treatment-section").inputValue()).toBe("ortho");
-    } else await page.getByTestId("patient-subtab-ortho").waitFor(); return openCase("A");
+    await openRetiredEditor(page, baseUrl, patient, "adjustments");
+    await page.getByTestId("draft-target-ortho").waitFor();
+    return openCase("A");
   };
   return { context, page, open, openCase, unexpected, errors };
 }
 
-describe("exact-case orthodontic record slots on the built RTL patient page", () => {
+describe("exact-case orthodontic record slots on the isolated RTL editor", () => {
   it.each([1280, 390])("keeps historical/unassigned records explicit and captures the exact-case grid at %s", async width => {
     const before = await snapshot(), f = await fixture(width);
     try {

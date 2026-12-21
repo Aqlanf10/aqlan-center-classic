@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 /** M2 slice 32: the clinical orthodontic case detail, synthetic built-app evidence. */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { seedCanonicalStrategy } from "../fixtures/canonical-ortho-strategy";
@@ -83,7 +86,7 @@ it("HTTP: reads and canonical rejected writes preserve strategy history, financi
 });
 async function openStrategy(page: import("playwright").Page, key:Key="doctor", alreadyLoggedIn=false) {
   if (!alreadyLoggedIn) await journey.browserLogin(page,key);
-  await page.goto(`${journey.baseUrl}/patients/${ids.own}`);
+  await openRetiredEditor(page, journey.baseUrl, ids.own, "cases");
   await page.getByRole("button",{name:"عرض حالات التقويم"}).click();
   const item = page.getByTestId("canonical-ortho-cases").getByRole("listitem").filter({has:page.getByText("0.014 NiTi",{exact:true})});
   await item.getByRole("button",{name:"عرض تفاصيل الحالة"}).click();

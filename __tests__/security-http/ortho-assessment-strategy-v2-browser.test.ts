@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { mkdir, writeFile } from "node:fs/promises";
 import { Client } from "pg";
 import { chromium, type Browser, type Page } from "playwright";
@@ -32,13 +35,13 @@ async function seed(width: number) {
 }
 const records = async (ortho: number) => (await db.query("SELECT id,version,command_id,content_sha256,content FROM ortho_assessment_revisions WHERE ortho_case_id=$1 ORDER BY version", [ortho])).rows;
 async function openAssessment(page: Page, patient: number) {
-  await page.goto(`${baseUrl}/patients/${patient}?tab=treatment&sub=ortho`);
+  await openRetiredEditor(page, baseUrl, patient, "adjustments");
   await page.getByRole("button", { name: /السجلات والسيفالومتري/ }).click();
   await page.getByRole("button", { name: "فتح التقييم السريري والقياسات", exact: true }).click();
   await page.getByTestId("assessment-v2-saved").waitFor();
 }
 
-describe("existing linked episodes: real built assessment/strategy editors", () => {
+describe("existing linked episodes: isolated assessment/strategy editors", () => {
   it.each([390, 1280])("saves/reopens, reconciles a lost response and keeps stale/denied edits isolated at %ipx", async width => {
     const scope = await seed(width), context = await browser.newContext({ viewport: { width, height: 1000 }, locale: "ar-YE", timezoneId: "Asia/Aden" });
     const [name, ...value] = scope.session.cookie.split("=");

@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 /** M2 slice 30: the clinical orthodontic case detail, synthetic built-app evidence. */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { mkdirSync } from "node:fs";
@@ -89,7 +92,7 @@ it("browser: on-demand clinical detail fits 390px, escapes native notes and uses
     const page = await context.newPage(), calls: string[] = [];
     await journey.browserLogin(page, "doctor");
     page.on("request", request => { const path = new URL(request.url()).pathname; if (path.startsWith("/api/")) calls.push(`${request.method()} ${path}`); });
-    await page.goto(`${journey.baseUrl}/patients/${ids.own}`);
+    await openRetiredEditor(page, journey.baseUrl, ids.own, "cases");
     await page.getByRole("button", { name: "عرض حالات التقويم" }).click();
     await page.getByRole("button", { name: "عرض تفاصيل الحالة" }).first().waitFor();
     expect(calls).not.toContain(`GET /api/ortho/${ids.active}`);
@@ -120,7 +123,7 @@ it("browser: a failed refresh removes prior clinical data and never falls back t
   const context = await journey.browser.newContext();
   try {
     const page = await context.newPage(); await journey.browserLogin(page, "doctor");
-    await page.goto(`${journey.baseUrl}/patients/${ids.own}`);
+    await openRetiredEditor(page, journey.baseUrl, ids.own, "cases");
     await page.getByRole("button", { name: "عرض حالات التقويم" }).click();
     await page.getByRole("button", { name: "عرض تفاصيل الحالة" }).last().click();
     const panel = page.getByTestId("canonical-ortho-detail"); await panel.getByText("SYN-hidden-clinical-note", { exact: true }).waitFor();
@@ -136,7 +139,7 @@ it("browser and HTTP: permission revocation clears details, stale sessions fail 
   const original = (await journey.db.query("SELECT permissions FROM users WHERE id=$1", [journey.ids.desk])).rows[0].permissions;
   try {
     const stale = await journey.login("desk"), page = await context.newPage(); await journey.browserLogin(page, "desk");
-    await page.goto(`${journey.baseUrl}/patients/${ids.own}`);
+    await openRetiredEditor(page, journey.baseUrl, ids.own, "cases");
     await page.getByRole("button", { name: "عرض حالات التقويم" }).click();
     await page.getByRole("button", { name: "عرض تفاصيل الحالة" }).last().click();
     const panel = page.getByTestId("canonical-ortho-detail"); await panel.getByText("SYN-hidden-clinical-note", { exact: true }).waitFor();
@@ -156,7 +159,7 @@ it("browser: a late clinical response cannot overwrite newer data or reopen a cl
   const done = new Promise<void>(resolve => { finished = resolve; });
   try {
     const page = await context.newPage(); await journey.browserLogin(page, "doctor");
-    await page.goto(`${journey.baseUrl}/patients/${ids.own}`);
+    await openRetiredEditor(page, journey.baseUrl, ids.own, "cases");
     await page.getByRole("button", { name: "عرض حالات التقويم" }).click();
     await page.getByRole("button", { name: "عرض تفاصيل الحالة" }).last().click();
     const panel = page.getByTestId("canonical-ortho-detail"); await panel.getByText("SYN-hidden-clinical-note", { exact: true }).waitFor();
@@ -184,7 +187,7 @@ it("browser: stored clinical instants use the clinic day on an American device, 
   const old = (await journey.db.query("SELECT closed_at FROM ortho_cases WHERE id=$1", [ids.closed])).rows[0];
   try {
     await journey.db.query("UPDATE ortho_cases SET closed_at=$1 WHERE id=$2", [instant, ids.closed]);
-    const page = await context.newPage(); await journey.browserLogin(page, "doctor"); await page.goto(`${journey.baseUrl}/patients/${ids.own}`);
+    const page = await context.newPage(); await journey.browserLogin(page, "doctor"); await openRetiredEditor(page, journey.baseUrl, ids.own, "cases");
     await page.getByRole("button", { name: "عرض حالات التقويم", exact: true }).click();
     const item = page.getByTestId("canonical-ortho-cases").getByRole("listitem").filter({ has: page.getByText("مكتملة", { exact: true }) });
     await item.getByRole("button", { name: "عرض تفاصيل الحالة", exact: true }).click(); const panel = item.getByTestId("canonical-ortho-detail");

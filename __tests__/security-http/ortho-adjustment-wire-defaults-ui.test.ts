@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { mkdir, writeFile } from "node:fs/promises";
 import { Client } from "pg";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
@@ -120,7 +123,7 @@ async function open(width: number, kind: Kind = "ordinary") {
         && new URL(response.url()).origin === baseUrl
         && new URL(response.url()).pathname === "/api/ortho"
         && new URL(response.url()).searchParams.get("patientId") === String(fixture.patientId)),
-      page.goto(`${baseUrl}/patients/${fixture.patientId}?tab=ortho`),
+      openRetiredEditor(page, baseUrl, fixture.patientId, "adjustments"),
     ]);
     expect(caseResponse.status()).toBe(200);
     const payload = await caseResponse.json() as { cases: Array<{ id: number; upperWire: string | null; lowerWire: string | null; slot: string }> };

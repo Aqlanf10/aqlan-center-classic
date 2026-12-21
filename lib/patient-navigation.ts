@@ -52,6 +52,14 @@ export function clinicalContextSearch(context: ClinicalNavigationContext): strin
 export function clinicalContextHref(patientId: number, context: ClinicalNavigationContext, sub: TreatmentSubTab = "cases"): string {
   return patientLocationHref(`/patients/${patientId}`, { tab: "treatment", sub, context: { ...context, patientId } });
 }
+/** Patient-scoped entry shared by follow-ups, visits and search results. */
+export function orthoUnitHref(patientId: number, orthoCaseId?: number): string {
+  return clinicalContextHref(patientId, { orthoCaseId }, "ortho");
+}
+
+export function orthoAnalysisHref(patientId: number, orthoCaseId?: number | null): string {
+  return clinicalContextHref(patientId, { orthoCaseId: orthoCaseId ?? undefined, pillar: "diagnostics" }, "ortho");
+}
 
 const TABS: readonly string[] = ["summary", "treatment", "today", "account", "prescriptions", "files"];
 const SUBTABS: Record<string, TreatmentSubTab> = {

@@ -1,4 +1,5 @@
 "use client";
+import { orthoUnitHref } from "@/lib/patient-navigation";
 import { formatClinicDate } from "@/lib/clinic-clock";
 
 import { useEffect, useId, useState } from "react";
@@ -68,6 +69,9 @@ export function CanonicalPatientCases({ patientId, canEdit, canDocument, ownerKe
         <h3 className="text-sm font-bold">الحالات التخصصية</h3>
         {feed.cases.length === 0 ? <p className="text-sm">لا توجد حالات ضمن هذا العرض.</p> : feed.cases.map(c => <article key={`${c.kind}:${c.id ?? c.orthoCaseId}`} data-testid="canonical-patient-case" className="rounded-xl border border-slate-200 p-3 text-sm">
           <div className="flex flex-wrap justify-between gap-2"><h4 className="font-bold text-navy-900">{c.title}</h4><span>{CASE_STATUS_LABEL[c.status]}</span></div>
+          {feed.orthoVisible && c.orthoCaseId ? (
+            <a className="font-bold text-sky-800 underline" href={orthoUnitHref(Number(patientId), c.orthoCaseId)}>فتح الحالة في وحدة التقويم</a>
+          ) : null}
           <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
             <div><dt className="text-slate-500">التخصص</dt><dd>{specialty(c.specialty)}</dd></div>
             <div><dt className="text-slate-500">موضع العلاج</dt><dd>{c.site ?? "غير مسجل"}</dd></div>

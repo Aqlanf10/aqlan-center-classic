@@ -345,7 +345,7 @@ export function PatientCeph({
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-extrabold text-navy-900">
-                التحليل السيفالومتري ومخطط ويب سيف (WebCeph)
+                {readOnly ? "أرشيف الدراسات السيفالومترية" : "التحليل السيفالومتري"}
               </h3>
               {analyses && (
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black text-slate-700">
@@ -374,14 +374,14 @@ export function PatientCeph({
             </button>
           )}
 
-          <button
+          {!readOnly && <button
             type="button"
             onClick={showNewStudy ? closeStudyForm : openStudyForm}
             disabled={!mayCreate}
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand-orange px-3.5 py-1.5 text-xs font-black text-white shadow-xs hover:bg-amber-600 transition-colors"
           >
             <span>{showNewStudy ? "✕ إغلاق النموذج" : "+ دراسة سيفالومترية جديدة"}</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -450,7 +450,7 @@ export function PatientCeph({
       )}
 
       {/* استمارة فتح دراسة سيفالومترية جديدة */}
-      {showNewStudy && (
+      {!readOnly && showNewStudy && (
         <div className="rounded-2xl border border-brand-orange/40 bg-orange-50/40 p-4 transition-all">
           <div className="mb-3 flex items-center justify-between border-b border-orange-200/60 pb-2">
             <div>
@@ -638,12 +638,12 @@ export function PatientCeph({
       ) : displayedAnalyses.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-6 text-center">
           <p className="text-sm font-bold text-slate-700">لا توجد دراسات سيفالومترية مسجلة بعد</p>
-          <p className="mt-1 text-xs text-slate-500">
+          {!readOnly && <p className="mt-1 text-xs text-slate-500">
             {images.length > 0
               ? "ابدأ الفحص التشخيصي الأول (T1) لتحديد العلاقات الفكية وخطة التقويم."
               : "ارفع صورة الشععة السيفالومترية للمريض من قسم المستندات لبدء التحليل."}
-          </p>
-          {images.length > 0 && (
+          </p>}
+          {!readOnly && images.length > 0 && (
             <button
               type="button"
               onClick={openStudyForm}
@@ -799,6 +799,7 @@ export function PatientCeph({
                     </td>
 
                     <td className="px-3 py-2.5 text-left">
+                      {readOnly && a.status === "completed" && <Link href={`/print/ceph/${a.id}`} target="_blank" rel="noopener" className="font-bold underline">عرض التقرير</Link>}
                       {!readOnly && <Link
                         href={`/ceph/${a.id}`}
                         className="inline-flex items-center gap-1 rounded-lg bg-navy-800 px-3 py-1 text-[11px] font-bold text-white hover:bg-navy-900 transition-colors"

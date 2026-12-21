@@ -1,5 +1,6 @@
 "use client";
 
+import { orthoUnitHref } from "@/lib/patient-navigation";
 import { LabWorkDraftFields, LabWorkOrderLink, appendLabRetirement, newLabWorkDraft, useLabWorkCapability } from "./LabWorkDraftFields";
 import { parseLabWorkDraft, type LabWorkDraft, type LabWorkRetirement } from "@/lib/lab-work-intent-contract";
 import { validateClinicalLabOriginBody } from "@/lib/lab-origin-preflight";
@@ -1473,7 +1474,7 @@ export function ClinicalVisit({ visitId, onSigned, autoReview = false, expectedP
               </p>
                 <p className="mt-1 text-[11px] text-navy-800">
                   {visit.ortho.legacyBaseline ? "متابعة على خط أساس من العلاج السابق." : "تفاصيل خط الأساس محفوظة في ملف التقويم إن كانت مسجّلة."}
-                  {visit.patientId ? <a href={`/patients/${visit.patientId}?tab=ortho`}
+                  {visit.patientId ? <a href={orthoUnitHref(visit.patientId, visit.ortho.caseId)}
                 onClick={(event) => { if (!currentOwner()) event.preventDefault(); }} className="ms-2 font-bold underline">عرض ملف التقويم وخط الأساس</a> : null}
                 </p>
               </div>

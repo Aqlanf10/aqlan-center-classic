@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { openCanonicalJourney, type CanonicalJourney } from "./_canonical-journey-harness";
 import { seedCanonicalCeph } from "../fixtures/canonical-ceph";
@@ -70,7 +73,7 @@ it("HTTP: completed and child-edited studies refuse a stale intent without chang
   expect((await discard(cookie, studyId, { expectedVersion, note: null })).status).toBe(409); expect(await state()).toBe("completed"); expect(await audits()).toBe(0);
 });
 async function openDiscard(page: import("playwright").Page, key: keyof typeof ACCOUNTS = "own", signed = false, arm = true) {
-  page.setDefaultTimeout(10000); if (!signed) await journey.browserLogin(page, key); await page.goto(`${journey.baseUrl}/patients/${patientId}`);
+  page.setDefaultTimeout(10000); if (!signed) await journey.browserLogin(page, key); await openRetiredEditor(page, journey.baseUrl, patientId, "studies");
   await page.getByRole("button", { name: "عرض دراسات السيفالومتري", exact: true }).click();
   const editor = page.getByTestId("canonical-ceph-discard"); await editor.waitFor();
   if (arm) { await editor.getByRole("button", { name: "مراجعة رفض المسودة الحالية", exact: true }).click(); await editor.getByLabel("ملاحظة الرفض (اختيارية)").waitFor(); }

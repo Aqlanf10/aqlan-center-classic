@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { openCanonicalJourney, type CanonicalJourney } from "./_canonical-journey-harness";
 import { seedCanonicalCeph } from "../fixtures/canonical-ceph";
@@ -67,7 +70,7 @@ it("HTTP: malformed copied source refuses safely without exposing values or crea
   expect((await journey.db.query("SELECT mm_per_pixel::text AS scale FROM ceph_analyses WHERE id=$1", [studyId])).rows[0].scale).toBe("NaN");
 });
 async function openCopy(page: import("playwright").Page, key: keyof typeof ACCOUNTS = "own", signed = false) {
-  page.setDefaultTimeout(10000); if (!signed) await journey.browserLogin(page, key); await page.goto(`${journey.baseUrl}/patients/${patientId}`);
+  page.setDefaultTimeout(10000); if (!signed) await journey.browserLogin(page, key); await openRetiredEditor(page, journey.baseUrl, patientId, "studies");
   await page.getByRole("button", { name: "عرض دراسات السيفالومتري", exact: true }).click();
   const original = page.getByTestId("canonical-ceph-studies").getByRole("listitem").filter({ has: page.getByRole("heading", { name: "دراسة معتمدة — قبل العلاج", exact: true }) }).first();
   await original.getByRole("button", { name: "عرض الدراسة المحفوظة", exact: true }).click();

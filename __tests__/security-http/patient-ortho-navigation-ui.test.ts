@@ -1,10 +1,13 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium, type Browser, type Dialog, type Page, type Route } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { guardBrowserRoutes } from "../helpers/guarded-browser-routes";
 import { baseUrl, harness } from "./_server";
 
-// Real built patient page, SessionProvider, canonical tab controller and CSS.
+// Isolated draft with the real SessionProvider, navigation controller and built CSS.
 // Only existing disposable HTTP-harness identities/patients are used. Ortho
 // reads are synthetic and every browser mutation is blocked or explicitly
 // intercepted. No fixture SQL, real adjustment, photo upload or sign occurs.
@@ -23,8 +26,6 @@ const FAILED = "تعذّر تأكيد نتيجة الشدّة الاصطناعي
 // Same tiny synthetic image fixture as patient-ortho-real-react.test.ts.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZs8AAAAASUVORK5CYII=", "base64");
 const workspace = (page: Page) => page.getByTestId("patient-ortho-workspace");
-const entry = (patientId = h.seeded.patientAId) =>
-  `${baseUrl}/patients/${patientId}?tab=treatment&sub=ortho&orthoNavProbe=retained#record`;
 const json = (route: Route, payload: unknown, status = 200) => route.fulfill({
   status, contentType: "application/json", body: JSON.stringify(payload),
 });
@@ -163,7 +164,7 @@ async function fixture(width: number) {
     },
     run: (body: () => Promise<void>) => routes.run(async () => {
       try {
-        const response = await page.goto(entry(), { waitUntil: "domcontentloaded" });
+        const response = await openRetiredEditor(page, baseUrl, h.seeded.patientAId, "adjustments");
         expect(response?.status()).toBe(200); await ready(page, MARKER_A);
         await body();
         await Promise.all([...dialogWork]); expect(context.pages()).toHaveLength(1); assertIsolated();
@@ -179,14 +180,12 @@ async function selected(page: Page, testId: string) {
   await expect.poll(() => page.getByTestId(testId).getAttribute("aria-current")).toBe("page");
 }
 async function ready(page: Page, marker = MARKER_A) {
-  await selected(page, "patient-subtab-ortho");
+  await selected(page, "draft-target-ortho");
   await expect.poll(() => workspace(page).getAttribute("data-read-state")).toBe("ready");
   await expect.poll(() => workspace(page).innerText()).toContain(marker);
 }
 async function chooseTreatment(page: Page, sub: string) {
-  const select = page.getByTestId("patient-treatment-section");
-  if (await select.isVisible()) await select.selectOption(sub);
-  else await page.getByTestId(`patient-subtab-${sub}`).click();
+  await page.getByTestId(`draft-target-${sub}`).click();
 }
 async function openAdjustment(page: Page) {
   await workspace(page).getByRole("button", { name: /سجّل شدّة وجلسة جديدة الآن/ }).click();
@@ -221,13 +220,11 @@ async function snapshot(page: Page) {
 async function retained(page: Page, url: string, historyLength: number, expected: Awaited<ReturnType<typeof snapshot>>) {
   await settle(page); expect(page.url()).toBe(url);
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
-  await selected(page, "patient-subtab-ortho");
-  const select = page.getByTestId("patient-treatment-section");
-  if (await select.isVisible()) expect(await select.inputValue()).toBe("ortho");
+  await selected(page, "draft-target-ortho");
   expect(await snapshot(page)).toEqual(expected);
 }
 async function returnToFreshOrtho(page: Page, marker = MARKER_A) {
-  await page.getByTestId("patient-tab-treatment").click();
+  await page.getByTestId("draft-target-treatment").click();
   await chooseTreatment(page, "ortho"); await ready(page, marker);
   expect(await workspace(page).getByLabel("ما نُفّذ في الشدّة", { exact: true }).count()).toBe(0);
   expect(await workspace(page).getByRole("img", { name: "صورة الجلسة", exact: true }).count()).toBe(0);
@@ -249,14 +246,14 @@ async function capture(page: Page, width: number) {
   expect(geometry.dir).toBe("rtl"); expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.viewportWidth + 1);
 }
 
-describe("Ortho leave guard on the real built RTL patient page", () => {
+describe("Ortho leave guard on the isolated RTL editor", () => {
   it.each([1280, 390])("does not treat untouched adjustment defaults as dirty at %ipx", async width => {
     const f = await fixture(width);
     await f.run(async () => {
       await openAdjustment(f.page);
-      await f.page.getByTestId("patient-tab-summary").click(); await selected(f.page, "patient-tab-summary");
+      await f.page.getByTestId("draft-target-summary").click(); await selected(f.page, "draft-target-summary");
       await returnToFreshOrtho(f.page);
-      await chooseTreatment(f.page, "plans"); await selected(f.page, "patient-subtab-plans");
+      await chooseTreatment(f.page, "plans"); await selected(f.page, "draft-target-plans");
       expect(f.dialogs).toEqual([]); expect(f.writes).toEqual([]); expect(f.documents).toHaveLength(1);
     });
   });
@@ -276,7 +273,7 @@ describe("Ortho leave guard on the real built RTL patient page", () => {
       await upper.selectOption("014 NiTi"); await lower.selectOption("012 NiTi");
       expect(await snapshot(f.page)).toEqual(initial);
       // Net-empty input is clean even though actual edits occurred earlier.
-      await f.page.getByTestId("patient-tab-summary").click(); await selected(f.page, "patient-tab-summary");
+      await f.page.getByTestId("draft-target-summary").click(); await selected(f.page, "draft-target-summary");
       expect(f.dialogs).toEqual([]);
       await returnToFreshOrtho(f.page);
       const beforePhoto = await snapshot(f.page);
@@ -290,7 +287,7 @@ describe("Ortho leave guard on the real built RTL patient page", () => {
       expect(await photo.count()).toBe(0);
       expect(await view.getByTestId("ortho-photo-queue-preview").count()).toBe(0);
       expect(await snapshot(f.page)).toEqual(beforePhoto);
-      await chooseTreatment(f.page, "plans"); await selected(f.page, "patient-subtab-plans");
+      await chooseTreatment(f.page, "plans"); await selected(f.page, "draft-target-plans");
       expect(f.dialogs).toEqual([]); expect(f.writes).toEqual([]); expect(f.documents).toHaveLength(1);
     });
   });
@@ -324,7 +321,7 @@ describe("Ortho leave guard on the real built RTL patient page", () => {
       await view.getByRole("button", { name: "رجوع", exact: true }).click();
       await book.waitFor(); expect(await date.count()).toBe(0);
       const before = f.page.url(), length = await f.page.evaluate(() => history.length);
-      await f.page.getByTestId("patient-tab-summary").click(); await selected(f.page, "patient-tab-summary");
+      await f.page.getByTestId("draft-target-summary").click(); await selected(f.page, "draft-target-summary");
       expect(f.page.url()).not.toBe(before); expect(await f.page.evaluate(() => history.length)).toBe(length);
       expect(f.dialogs).toEqual([]);
       await returnToFreshOrtho(f.page);
@@ -340,13 +337,13 @@ describe("Ortho leave guard on the real built RTL patient page", () => {
     await f.run(async () => {
       const expected = await dirtyAdjustment(f.page), original = f.page.url(), length = await f.page.evaluate(() => history.length);
       expect(expected.photos).toHaveLength(1); expect(expected.photos[0].source).toMatch(/^blob:/);
-      for (const action of [() => f.page.getByTestId("patient-tab-summary").click(),
-        () => f.page.getByTestId("patient-tab-files").click(), () => chooseTreatment(f.page, "plans")]) {
+      for (const action of [() => f.page.getByTestId("draft-target-summary").click(),
+        () => f.page.getByTestId("draft-target-files").click(), () => chooseTreatment(f.page, "plans")]) {
         await f.prompt(false, action); await retained(f.page, original, length, expected);
       }
       await capture(f.page, width);
-      await f.prompt(true, () => f.page.getByTestId("patient-tab-summary").click());
-      await selected(f.page, "patient-tab-summary");
+      await f.prompt(true, () => f.page.getByTestId("draft-target-summary").click());
+      await selected(f.page, "draft-target-summary");
       expect(await f.page.evaluate(() => history.length)).toBe(length);
       await returnToFreshOrtho(f.page);
       // A newly registered child guard must still work after the old child has
@@ -365,15 +362,15 @@ describe("Ortho leave guard on the real built RTL patient page", () => {
       f.arm(409); await workspace(f.page).getByRole("button", { name: "احفظ الشدّة والصور", exact: true }).click();
       await expect.poll(() => f.writes.length).toBe(1);
       expect(f.writes[0].body).toMatchObject({ done: DRAFT_A, upperWire: "012 NiTi", lowerWire: "014 NiTi", nextWeeks: 7 });
-      for (const action of [() => f.page.getByTestId("patient-tab-summary").click(), () => chooseTreatment(f.page, "plans")]) {
+      for (const action of [() => f.page.getByTestId("draft-target-summary").click(), () => chooseTreatment(f.page, "plans")]) {
         await action(); await retained(f.page, original, length, expected); expect(f.dialogs).toEqual([]);
       }
       await f.release(); await retained(f.page, original, length, expected);
       expect(f.dialogs).toEqual([]); expect(f.writes).toHaveLength(1);
-      await f.prompt(false, () => f.page.getByTestId("patient-tab-summary").click());
+      await f.prompt(false, () => f.page.getByTestId("draft-target-summary").click());
       await retained(f.page, original, length, expected);
-      await f.prompt(true, () => f.page.getByTestId("patient-tab-summary").click());
-      await selected(f.page, "patient-tab-summary"); await returnToFreshOrtho(f.page);
+      await f.prompt(true, () => f.page.getByTestId("draft-target-summary").click());
+      await selected(f.page, "draft-target-summary"); await returnToFreshOrtho(f.page);
       expect(f.writes).toHaveLength(1); expect(f.documents).toHaveLength(1);
     });
   });
@@ -392,10 +389,10 @@ describe("Ortho leave guard on the real built RTL patient page", () => {
       await expect.poll(() => f.reads.get(h.seeded.patientAId) ?? 0).toBeGreaterThan(before); await ready(f.page);
       await f.page.getByTestId("ortho-write-uncertain").waitFor();
       await retained(f.page, original, length, expected); expect(f.writes).toHaveLength(1);
-      await f.prompt(false, () => f.page.getByTestId("patient-tab-summary").click(), UNCERTAIN);
+      await f.prompt(false, () => f.page.getByTestId("draft-target-summary").click(), UNCERTAIN);
       await retained(f.page, original, length, expected);
-      await f.prompt(true, () => f.page.getByTestId("patient-tab-summary").click(), UNCERTAIN);
-      await selected(f.page, "patient-tab-summary"); await returnToFreshOrtho(f.page);
+      await f.prompt(true, () => f.page.getByTestId("draft-target-summary").click(), UNCERTAIN);
+      await selected(f.page, "draft-target-summary"); await returnToFreshOrtho(f.page);
       expect(f.writes).toHaveLength(1); expect(f.documents).toHaveLength(1);
     });
   });
@@ -407,19 +404,19 @@ describe("Ortho leave guard on the real built RTL patient page", () => {
       // This is a real authenticated document navigation, not pushState,
       // injected anchors, React internals, URL-only replacement or a synthetic
       // patient owner. The guard is intentionally scoped to canonical tabs.
-      const response = await f.page.goto(entry(h.seeded.patientBId), { waitUntil: "domcontentloaded" });
+      const response = await openRetiredEditor(f.page, baseUrl, h.seeded.patientBId, "adjustments");
       expect(response?.status()).toBe(200); await ready(f.page, MARKER_B);
-      expect(new URL(f.page.url()).pathname).toBe(`/patients/${h.seeded.patientBId}`);
+      expect(new URL(f.page.url()).pathname).toBe(`/__tests__/retired-orthodontic-editors/adjustments/${h.seeded.patientBId}`);
       expect(await workspace(f.page).innerText()).not.toContain(MARKER_A);
       expect(await workspace(f.page).getByLabel("ما نُفّذ في الشدّة", { exact: true }).count()).toBe(0);
       expect(await workspace(f.page).getByRole("img", { name: "صورة الجلسة", exact: true }).count()).toBe(0);
       expect(f.dialogs).toEqual([]);
       const expectedB = await dirtyAdjustment(f.page, DRAFT_B), originalB = f.page.url(), lengthB = await f.page.evaluate(() => history.length);
-      await f.prompt(false, () => f.page.getByTestId("patient-tab-summary").click());
+      await f.prompt(false, () => f.page.getByTestId("draft-target-summary").click());
       await retained(f.page, originalB, lengthB, expectedB);
-      await f.prompt(true, () => f.page.getByTestId("patient-tab-summary").click());
-      await selected(f.page, "patient-tab-summary"); await returnToFreshOrtho(f.page, MARKER_B);
-      const returned = await f.page.goto(entry(), { waitUntil: "domcontentloaded" });
+      await f.prompt(true, () => f.page.getByTestId("draft-target-summary").click());
+      await selected(f.page, "draft-target-summary"); await returnToFreshOrtho(f.page, MARKER_B);
+      const returned = await openRetiredEditor(f.page, baseUrl, h.seeded.patientAId, "adjustments");
       expect(returned?.status()).toBe(200); await ready(f.page, MARKER_A);
       expect(await workspace(f.page).getByLabel("ما نُفّذ في الشدّة", { exact: true }).count()).toBe(0);
       expect(await workspace(f.page).getByRole("img", { name: "صورة الجلسة", exact: true }).count()).toBe(0);

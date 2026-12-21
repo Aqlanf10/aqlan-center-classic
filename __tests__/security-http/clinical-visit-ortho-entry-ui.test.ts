@@ -216,7 +216,7 @@ describe("orthodontic session-first chairside entry in the built page", () => {
       expect(await reference.textContent()).toContain("تشخيص سابق للمرجع فقط");
       expect(await reference.textContent()).toContain("طبيب مسؤول تجريبي");
       expect(await reference.locator("input, textarea, select, button").count()).toBe(0);
-      expect(await reference.getByRole("link").getAttribute("href")).toBe(`/patients/${patientId}?tab=ortho`);
+      expect(await reference.getByRole("link").getAttribute("href")).toBe(`/patients/${patientId}?patientId=${patientId}&orthoCaseId=98314&tab=treatment&sub=ortho`);
       expect(await note(f.page, "فحص اليوم (إن أُجري)").inputValue()).toBe("");
       await reference.locator(":scope > summary").click();
       expect(await done(f.page).inputValue()).toBe("توثيق جلسة اليوم التجريبية");

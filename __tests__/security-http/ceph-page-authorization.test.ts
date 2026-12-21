@@ -70,8 +70,24 @@ describe.each([false, true])("Ceph page authorization (RSC=%s)", (rsc) => {
     }
   });
   it.each(["doctorA", "admin"] as const)("preserves authorized %s access", async (role) => {
-    const body = await payload(`/ceph/${first}`, role, rsc);
-    for (const marker of markers) expect(body.includes(marker), `authorized response missing ${marker}`).toBe(true);
+    const response = await authedGet(`/ceph/${first}${rsc ? "?_rsc=" : ""}`, h.sessions[role], rsc ? { RSC: "1" } : {});
+    const body = await response.text();
+    privateDataAbsent(body);
+    // App Router may have started streaming before the server authorizes the bookmark.
+    const expected = `/patients/${patientId}?patientId=${patientId}&pillar=diagnostics&tab=treatment&sub=ortho`;
+    if (response.status === 307) {
+      expect(new URL(response.headers.get("location")!, response.url).href).toBe(new URL(expected, response.url).href);
+    } else {
+      expect(response.status).toBe(200);
+      expect(body.replace(/\\+u0026|&amp;/g, "&")).toContain(`NEXT_REDIRECT;replace;${expected};307;`);
+    }
+    const study = await authedGet(`/api/ceph/${first}`, h.sessions[role]);
+    expect(study.status).toBe(200);
+    const saved = await study.text();
+    // The legacy endpoint returns PostgreSQL BIGSERIAL study IDs as decimal strings and INTEGER patient IDs as numbers.
+    expect(JSON.parse(saved).analysis).toMatchObject({ id: String(first), patientId });
+    for (const marker of [diagnosisMarker, landmarkMarker]) expect(saved).toContain(marker);
+    expect(saved).not.toContain(otherPatientMarker);
     expect((await payload(compare(first, second, patientId), role, rsc)).includes(patientMarker)).toBe(true);
     expect((await payload(compare(first, second), role, rsc)).includes(patientMarker)).toBe(true);
   });

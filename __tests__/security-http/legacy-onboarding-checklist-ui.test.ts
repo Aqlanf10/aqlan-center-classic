@@ -131,7 +131,7 @@ async function open(width: number, failPlans: boolean) {
     await page.goto(`${baseUrl}/patients/${patientId}?tab=ortho`, { waitUntil: "domcontentloaded" });
     const checklist = page.getByRole("region", { name: "تهيئة الحالة السابقة", exact: true });
     const agreement = page.getByRole("region", { name: "اتفاق التقويم", exact: true });
-    await page.getByText("رابط خطة أقساط قديم · للتوافق فقط", { exact: true }).click();
+    await page.getByTestId("unified-ortho-unit").getByTestId("ortho-case-workspace").waitFor();
     await checklist.getByText(included, { exact: true }).waitFor();
     return { context, page, checklist, agreement, held, writes,
       setMode: (next: typeof mode) => { mode = next; },
@@ -160,12 +160,8 @@ describe("legacy checklist confirmed-context refresh in the real parent", () => 
       expect(await f.checklist.innerText()).not.toContain(included);
       expect(await f.checklist.innerText()).not.toContain("تهيئة الحالة السابقة مكتملة");
       await capture(f.checklist, `.settings-ui-artifacts/legacy-checklist-unavailable-${width}.png`);
-      // Confirmed unlink reloads the parent, remounting native details closed.
-      // Reopen the compatibility reference before asserting its visible state.
-      const compatibility = f.page.getByText("رابط خطة أقساط قديم · للتوافق فقط", { exact: true });
-      expect(await compatibility.locator("..").getAttribute("open")).toBeNull();
+      expect(await f.agreement.isVisible()).toBe(true);
       expect((await db.query("SELECT plan_id FROM ortho_cases WHERE id = $1 AND patient_id = $2", [caseId, patientId])).rows).toEqual([{ plan_id: null }]);
-      await compatibility.click();
       await f.agreement.getByText("لا يوجد رابط خطة أقساط قديم", { exact: true }).waitFor();
       expect(await f.agreement.getByRole("button", { name: "اربط", exact: true }).count()).toBe(0);
       f.setMode("hold");
@@ -175,7 +171,7 @@ describe("legacy checklist confirmed-context refresh in the real parent", () => 
       // Restore the pre-existing synthetic compatibility link, never create a
       // financial source or use the removed UI action to manufacture a new link.
       await db.query("UPDATE ortho_cases SET plan_id = $1 WHERE id = $2 AND patient_id = $3", [planId, caseId, patientId]);
-      await f.page.getByRole("button", { name: "تحديث كابينة التقويم", exact: true }).click();
+      await f.page.getByRole("button", { name: "مزامنة السجلات المرتبطة", exact: true }).click();
       await f.checklist.getByText(included, { exact: true }).waitFor();
       for (const old of f.held) await old.route.fulfill({ status: 200, contentType: "application/json", body: old.body }).catch(() => {});
       await f.page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));

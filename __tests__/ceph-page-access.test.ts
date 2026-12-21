@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const { query } = vi.hoisted(() => ({ query: vi.fn() }));
+const { query, envelope, readStudy } = vi.hoisted(() => ({ query: vi.fn(), envelope: vi.fn(), readStudy: vi.fn() }));
+vi.mock("@/lib/staff-session-admission", () => ({ selectRequestStaffEnvelope: envelope }));
+vi.mock("@/lib/canonical-ceph-reads", () => ({ readCanonicalCephStudy: readStudy }));
 vi.mock("@/lib/db", () => ({
   ensureSchema: vi.fn(), getPool: () => ({ query }),
   getCephStudy: vi.fn(), getPatient: vi.fn(), getCephReferenceSet: vi.fn(),
@@ -8,7 +10,7 @@ vi.mock("@/lib/session", () => ({ requireSession: vi.fn() }));
 vi.mock("@/lib/patient-access", () => ({ canAccessPatient: vi.fn() }));
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NOT_FOUND"); },
-  redirect: () => { throw new Error("LOGIN"); },
+  redirect: (url: string) => { throw new Error(url === "/login" ? "LOGIN" : url); },
 }));
 vi.mock("@/components/CephTracer", () => ({ CephTracer: vi.fn() }));
 vi.mock("@/components/CephCompareView", () => ({ CephCompareView: vi.fn() }));
@@ -23,6 +25,7 @@ const workspace = () => Workspace({ params: Promise.resolve({ id: "1" }) });
 const compare = (patient?: string) => Compare({ searchParams: Promise.resolve({ first: "1", second: "2", patient }) });
 beforeEach(() => {
   vi.resetAllMocks();
+  envelope.mockResolvedValue({ kind: "legacy" });
   vi.mocked(requireSession).mockResolvedValue(session);
   query.mockResolvedValue({ rows: [{ patient_id: 42 }] });
   vi.mocked(canAccessPatient).mockResolvedValue(false);
@@ -88,4 +91,24 @@ it("admits the comparison patient read only after authorizing both studies", asy
     expect(order).toBeLessThan(vi.mocked(getPatient).mock.invocationCallOrder[0]);
   }
   expect(getPatient).toHaveBeenCalledWith(42);
+});
+
+it("opens only the exact saved study for a governed X-ray session", async () => {
+  envelope.mockResolvedValue({ kind: "canonical", handle: "synthetic" });
+  readStudy.mockResolvedValue({ analysis: { id: 1, patientId: 42 } });
+  await expect(workspace()).rejects.toThrow("/patients/42?patientId=42&pillar=diagnostics&tab=treatment&sub=ortho&cephStudyId=1");
+  expect(readStudy).toHaveBeenCalledWith("synthetic", 1);
+  expect(requireSession).not.toHaveBeenCalled();
+  noSensitiveReads();
+});
+
+it("never falls back to legacy admission for a denied or out-of-scope study", async () => {
+  envelope.mockResolvedValueOnce({ kind: "denied" }).mockResolvedValue({ kind: "canonical", handle: "synthetic" });
+  await expect(workspace()).rejects.toThrow("LOGIN");
+  expect(readStudy).not.toHaveBeenCalled();
+  readStudy.mockRejectedValueOnce(new Error("outside scope")).mockResolvedValue({ analysis: { id: 2, patientId: 42 } });
+  await expect(workspace()).rejects.toThrow("NOT_FOUND");
+  await expect(workspace()).rejects.toThrow("NOT_FOUND");
+  expect(requireSession).not.toHaveBeenCalled();
+  noSensitiveReads();
 });

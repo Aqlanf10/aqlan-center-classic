@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 /** Synthetic before/after witness for the existing immutable strategy command. */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { openCanonicalJourney, type CanonicalJourney } from "./_canonical-journey-harness";
@@ -95,7 +98,7 @@ it("browser: the reference reader remains unchanged and does not mount an unrevi
   try {
     const page = await context.newPage(); await journey.browserLogin(page, "planEdit");
     const calls: string[] = []; page.on("request", request => { if (new URL(request.url()).pathname.endsWith("/strategy")) calls.push(request.method()); });
-    await page.goto(`${journey.baseUrl}/patients/${patientId}`);
+    await openRetiredEditor(page, journey.baseUrl, patientId, "cases");
     await page.getByRole("button", { name: "عرض حالات التقويم", exact: true }).click();
     await page.getByRole("button", { name: "عرض تفاصيل الحالة", exact: true }).click();
     await page.getByRole("button", { name: "عرض الاستراتيجية المحفوظة", exact: true }).click();

@@ -45,6 +45,28 @@ it("HTTP: reads and canonical rejected PATCH/DELETE preserve exact clinical rows
  const completed=await journey.api(`/api/ceph/${ids.completed}`,session.cookie,{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedVersion:"0".repeat(64),note:null})});expect(completed.status).toBe(409);expect((await completed.json()).code).toBe("ceph_discard_conflict");
  expect((await journey.db.query(sql)).rows).toEqual(before);expect(await journey.ddlLog()).toEqual([]);
 });
+it.each(["own", "owner"] as const)("browser: an old study bookmark opens exactly one read-only record for %s", async key => {
+  const context = await journey.browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ar" });
+  try {
+    const page = await context.newPage();
+    await journey.browserLogin(page, key);
+    const requests: string[] = [];
+    page.on("request", req => {
+      const path = new URL(req.url()).pathname;
+      if (path.startsWith("/api/ceph/") || path.startsWith("/api/ortho")) requests.push(path);
+    });
+    await page.goto(`${journey.baseUrl}/ceph/${ids.completed}`);
+    const panel = page.getByTestId("canonical-ceph-study");
+    await panel.getByText("SYN استنتاج محفوظ", { exact: true }).waitFor();
+    expect(new URL(page.url()).pathname).toBe(`/patients/${ids.own}`);
+    expect(new URL(page.url()).searchParams.get("cephStudyId")).toBe(String(ids.completed));
+    expect(await panel.count()).toBe(1);
+    expect(await panel.locator("input,textarea,img,canvas,select").count()).toBe(0);
+    expect(await page.getByTestId("ortho-case-workspace").count()).toBe(0);
+    expect(requests).toEqual([`/api/ceph/${ids.completed}`]);
+  } finally { await context.close(); }
+});
+
 async function openStudy(page:import("playwright").Page,key:Key="own",signed=false){
  if(!signed)await journey.browserLogin(page,key);await page.goto(`${journey.baseUrl}/patients/${ids.own}`);
  await page.getByRole("button",{name:"عرض دراسات السيفالومتري"}).click();

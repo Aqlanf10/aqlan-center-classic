@@ -90,7 +90,7 @@ it("browser: current reference facts preserve precision and do not apply default
 });
 it("browser: admin label without imaging grant has no reference entrance", async () => {
   const context = await journey.browser.newContext();
-  try { const page = await context.newPage(); await journey.browserLogin(page, "denied"); await page.goto(`${journey.baseUrl}/patients/${ids.patient}`); await page.getByRole("button", { name: "عرض حالات التقويم" }).waitFor(); expect(await page.getByRole("button", { name: "عرض المراجع الحالية" }).count()).toBe(0); }
+  try { const page = await context.newPage(); await journey.browserLogin(page, "denied"); await page.goto(`${journey.baseUrl}/patients/${ids.patient}`); await page.getByRole("button", { name: "وحدة التقويم" }).waitFor(); expect(await page.getByRole("button", { name: "عرض المراجع الحالية" }).count()).toBe(0); }
   finally { await context.close(); }
 });
 it("browser: corrupt payload and failed refresh clear prior values without claiming an empty catalogue", async () => {

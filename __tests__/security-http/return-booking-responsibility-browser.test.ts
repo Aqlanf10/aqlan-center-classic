@@ -60,9 +60,9 @@ describe("current responsibility and intentional nearby return booking — hoste
       if (["GET", "HEAD", "OPTIONS"].includes(method)) { await route.continue(); return; }
       const admission = allowed; allowed = null;
       const body = request.postDataJSON() as Record<string, unknown>;
-      const adjustment = admission === "adjustment" && url.pathname === `/api/ortho/${caseId}`;
+      const adjustment = admission === "adjustment" && method === "PUT" && url.pathname === `/api/ortho/${caseId}/workspace`;
       const booking = (admission === "warning" || admission === "confirm") && url.pathname === "/api/appointments" && body.patientId === patientId;
-      if (method !== "POST" || url.search || (!adjustment && !booking)) {
+      if (url.search || (!adjustment && !(booking && method === "POST"))) {
         unexpected.push(`mutation ${method} ${url.pathname}`); await route.abort(); return;
       }
       if (booking) {
@@ -78,36 +78,40 @@ describe("current responsibility and intentional nearby return booking — hoste
     });
     const page = await context.newPage();
     await guard.run(async () => {
-      expect((await page.goto(`${baseUrl}/patients/${patientId}?tab=ortho`, { waitUntil: "domcontentloaded" }))?.status()).toBe(200);
-      await page.getByRole("button", { name: "⚡ سجّل شدّة وجلسة جديدة الآن" }).click();
-      await page.getByLabel("ما نُفّذ في الشدّة").fill("مراجعة اصطناعية دون تغيير الأسلاك");
+      expect((await page.goto(`${baseUrl}/patients/${patientId}?tab=ortho&orthoCaseId=${caseId}`, { waitUntil: "domcontentloaded" }))?.status()).toBe(200);
+      const unit = page.getByTestId("unified-ortho-unit");
+      const session = unit.getByTestId("orthocore-session-tightening-form");
+      const note = "مراجعة اصطناعية دون تغيير الأسلاك";
+      await session.getByPlaceholder(/تبديل الأسلاك/).fill(note);
       allowed = "adjustment";
-      await page.getByRole("button", { name: "احفظ الشدّة والصور", exact: true }).click();
-      await expect.poll(() => writes[0]?.status, poll).toBe(201);
-      await page.getByText("📅 الجلسة القادمة المقترحة", { exact: true }).waitFor();
-      await expect.poll(() => page.getByRole("region", { name: "الطبيب المسؤول عن موعد المراجعة" }).innerText(), poll).toContain(doctorName);
-      await page.getByRole("button", { name: "📅 حجز الموعد المقترح الآن", exact: true }).click();
-      await page.getByLabel("تاريخ الجلسة القادمة").fill(date);
-      await page.getByLabel("وقت الجلسة القادمة").fill("17:00");
+      await session.getByRole("button", { name: "حفظ كمسودة للمراجعة", exact: true }).click();
+      await expect.poll(() => writes[0]?.status, poll).toBe(200);
+      await expect.poll(async () => (await db.query("SELECT done FROM ortho_adjustments WHERE case_id=$1", [caseId])).rows, poll).toEqual([{ done: note }]);
+      await unit.getByRole("button", { name: "حجز موعد شدّة / متابعة", exact: true }).click();
+      const modal = page.getByRole("dialog").filter({ has: page.locator('input[type="date"]') });
+      await expect.poll(() => modal.getByRole("region", { name: "الطبيب المسؤول عن موعد المراجعة" }).innerText(), poll).toContain(doctorName);
+      await modal.locator('input[type="date"]').fill(date);
+      await modal.locator('input[type="time"]').fill("17:00");
+      await modal.getByLabel("المدة المحجوزة على الكرسي").selectOption("15");
+      const confirm = modal.getByRole("button", { name: "تأكيد الحجز", exact: true });
       allowed = "warning";
-      await page.getByRole("button", { name: "أكّد الحجز", exact: true }).click();
+      await confirm.click();
       const warning = page.getByRole("dialog", { name: "للمريض موعد قائم قريب" });
       await warning.waitFor();
       expect(await warning.innerText()).toContain(doctorName);
       await warning.getByRole("button", { name: "إلغاء الحجز الجديد", exact: true }).click();
-      await expect.poll(() => page.getByRole("button", { name: "أكّد الحجز", exact: true }).isEnabled(), poll).toBe(true);
-      expect(await page.getByLabel("تاريخ الجلسة القادمة").inputValue()).toBe(date);
-      expect(await page.getByLabel("وقت الجلسة القادمة").inputValue()).toBe("17:00");
+      await expect.poll(() => confirm.isEnabled(), poll).toBe(true);
+      expect(await modal.locator('input[type="date"]').inputValue()).toBe(date);
+      expect(await modal.locator('input[type="time"]').inputValue()).toBe("17:00");
       expect((await db.query("SELECT id FROM appointments WHERE patient_id=$1", [patientId])).rows).toEqual([{ id: oldId }]);
       allowed = "warning";
-      await page.getByRole("button", { name: "أكّد الحجز", exact: true }).click();
+      await confirm.click();
       await warning.waitFor();
       allowed = "confirm";
       await warning.getByRole("button", { name: "تأكيد موعد إضافي مقصود", exact: true }).click();
-      await page.getByText("تم حجز الجلسة القادمة بنجاح", { exact: true }).waitFor();
-      await page.getByText(`الطبيب: ${doctorName}`, { exact: true }).waitFor();
-      expect(writes.map(row => row.status)).toEqual([201, 409, 409, 201]);
-      expect(writes[3].body.returnBookingSource).toEqual({ kind: "ortho_adjustment", id: (await db.query("SELECT id FROM ortho_adjustments WHERE case_id=$1", [caseId])).rows[0].id });
+      await modal.waitFor({ state: "detached" });
+      expect(writes.map(row => row.status)).toEqual([200, 409, 409, 201]);
+      expect(writes[3].body.returnBookingSource).toEqual({ kind: "ortho_case", id: caseId });
     }, () => expect(unexpected).toEqual([]));
     const rows = (await db.query<{ id: number; doctor_id: number; time: string }>(
       "SELECT id,doctor_id,to_char(scheduled_time,'HH24:MI') AS time FROM appointments WHERE patient_id=$1 ORDER BY id", [patientId],

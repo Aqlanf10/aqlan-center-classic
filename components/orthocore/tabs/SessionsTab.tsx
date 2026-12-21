@@ -1076,13 +1076,13 @@ export const SessionsTab: React.FC<SessionsTabProps> = ({
                 </button>
               )}
             </div>
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_11rem]">
               <select
                 value={ARCHWIRE_CATALOG.some((w) => w.code === archwireUpper) || archwireUpper.includes('لا يوجد') || archwireUpper === 'تمت الإزالة' ? archwireUpper : '__custom__'}
                 onChange={(e) => {
                   if (e.target.value !== '__custom__') setArchwireUpper(e.target.value);
                 }}
-                className="min-h-11 flex-1 px-3 py-2 text-sm font-mono border border-navy-200 rounded-xl bg-white"
+                className="min-h-11 w-full min-w-0 px-3 py-2 text-sm font-mono border border-navy-200 rounded-xl bg-white"
               >
                 {renderWireOptions()}
                 <option value="__custom__">{tr(lang, 'سلك مخصص...', 'Custom wire...')}</option>
@@ -1092,7 +1092,7 @@ export const SessionsTab: React.FC<SessionsTabProps> = ({
                 value={archwireUpper}
                 onChange={(e) => setArchwireUpper(e.target.value)}
                 placeholder="0.016×0.022 NiTi"
-                className="min-h-11 sm:w-44 px-3 py-2 text-sm font-mono border border-navy-200 rounded-xl bg-white"
+                className="min-h-11 w-full min-w-0 px-3 py-2 text-sm font-mono border border-navy-200 rounded-xl bg-white"
               />
             </div>
           </div>
@@ -1111,13 +1111,13 @@ export const SessionsTab: React.FC<SessionsTabProps> = ({
                 </button>
               )}
             </div>
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_11rem]">
               <select
                 value={ARCHWIRE_CATALOG.some((w) => w.code === archwireLower) || archwireLower.includes('لا يوجد') || archwireLower === 'تمت الإزالة' ? archwireLower : '__custom__'}
                 onChange={(e) => {
                   if (e.target.value !== '__custom__') setArchwireLower(e.target.value);
                 }}
-                className="min-h-11 flex-1 px-3 py-2 text-sm font-mono border border-navy-200 rounded-xl bg-white"
+                className="min-h-11 w-full min-w-0 px-3 py-2 text-sm font-mono border border-navy-200 rounded-xl bg-white"
               >
                 {renderWireOptions()}
                 <option value="__custom__">{tr(lang, 'سلك مخصص...', 'Custom wire...')}</option>
@@ -1127,7 +1127,7 @@ export const SessionsTab: React.FC<SessionsTabProps> = ({
                 value={archwireLower}
                 onChange={(e) => setArchwireLower(e.target.value)}
                 placeholder="0.016 NiTi"
-                className="min-h-11 sm:w-44 px-3 py-2 text-sm font-mono border border-navy-200 rounded-xl bg-white"
+                className="min-h-11 w-full min-w-0 px-3 py-2 text-sm font-mono border border-navy-200 rounded-xl bg-white"
               />
             </div>
           </div>

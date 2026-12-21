@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 /** Synthetic before/after witness for the existing immutable strategy command. */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { mkdirSync } from "node:fs";
@@ -51,7 +54,7 @@ it("HTTP: editor URL cannot bypass login, scope, edit or independent plan author
   for(const key of ["planView","planEdit","owner"] as const){const session=await journey.login(key),response=await journey.api(path,session.cookie);expect(response.status).toBe(200);const data=await response.json();expect(data.choices.planItems.length).toBe(key==="planView"?0:1);if(key!=="planView")expect(data.choices.planItems[0].id).toBe(planItem);expect(JSON.stringify(data)).not.toMatch(/92387|private funding|unitPrice|invoice|balance/);}
 });
 async function openEditor(page:Page,key:keyof typeof ACCOUNTS="doctor"){
-  await journey.browserLogin(page,key);await page.goto(`${journey.baseUrl}/patients/${patientId}`);
+  await journey.browserLogin(page,key);await openRetiredEditor(page, journey.baseUrl, patientId, "cases");
   await page.getByRole("button",{name:"عرض حالات التقويم",exact:true}).click();await page.getByRole("button",{name:"عرض تفاصيل الحالة",exact:true}).click();
   await page.getByRole("button",{name:"توثيق الاستراتيجية",exact:true}).click();
   const panel=page.getByTestId("canonical-ortho-strategy");await panel.getByTestId("ortho-strategy-editor").waitFor();return panel;
@@ -116,7 +119,7 @@ it("browser and HTTP: revocation clears private draft and old session; a new rea
   }finally{await context.close();await journey.db.query("UPDATE users SET permissions=$1 WHERE id=$2",[original,journey.ids.planEdit]);}
 });
 it("browser: reference-only authority has no editor; ordinary reference URL sends no editing choices",async()=>{
-  const context=await journey.browser.newContext();try{const page=await context.newPage();await journey.browserLogin(page,"reader");await page.goto(`${journey.baseUrl}/patients/${patientId}`);await page.getByRole("button",{name:"عرض حالات التقويم",exact:true}).click();await page.getByRole("button",{name:"عرض تفاصيل الحالة",exact:true}).click();
+  const context=await journey.browser.newContext();try{const page=await context.newPage();await journey.browserLogin(page,"reader");await openRetiredEditor(page, journey.baseUrl, patientId, "cases");await page.getByRole("button",{name:"عرض حالات التقويم",exact:true}).click();await page.getByRole("button",{name:"عرض تفاصيل الحالة",exact:true}).click();
     expect(await page.getByRole("button",{name:"توثيق الاستراتيجية",exact:true}).count()).toBe(0);await page.getByRole("button",{name:"عرض الاستراتيجية المحفوظة",exact:true}).click();await page.getByTestId("ortho-strategy-saved").waitFor();expect(await page.getByTestId("ortho-strategy-editor").count()).toBe(0);
     const session=await journey.login("owner"),response=await journey.api(`/api/ortho/${caseId}/strategy`,session.cookie);expect(await response.json()).toMatchObject({clinicalWritable:false,choices:{problems:[],planItems:[]}});
   }finally{await context.close();}

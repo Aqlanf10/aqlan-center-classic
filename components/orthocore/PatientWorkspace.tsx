@@ -43,7 +43,6 @@ interface PatientWorkspaceProps {
   orthoPerms?: Partial<Record<OrthoPermissionKey, boolean>>;
   blindEntryMode?: boolean;
   onBack: () => void;
-  unified?: boolean;
   savedCephStudies?: React.ReactNode;
   savedCaseDetails?: React.ReactNode;
   onNavigationGuardChange?: (guard: () => boolean) => () => void;
@@ -57,12 +56,11 @@ export const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
   settings,
   user,
   lang,
-  initialTab = 'overview',
+  initialTab = 'sessions',
   orthoPerms,
   blindEntryMode = false,
   onBack,
   onSavePatient,
-  unified = false,
   savedCephStudies,
   savedCaseDetails,
   onNavigationGuardChange,
@@ -261,7 +259,7 @@ export const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
   const actorName = lang === 'ar' ? user.fullNameAr : user.fullNameEn;
 
   const tabs: Array<{ id: TabId; permKey: OrthoPermissionKey; ar: string; en: string; hiddenForReception?: boolean }> = [
-    ...(unified ? [{ id: 'sessions', permKey: 'ortho.tab.sessions', ar: 'الشدّات والجلسات', en: 'Tightenings & Sessions', hiddenForReception: true } as const] : []),
+    { id: 'sessions', permKey: 'ortho.tab.sessions', ar: 'الشدّات والجلسات', en: 'Tightenings & Sessions', hiddenForReception: true },
     { id: 'overview', permKey: 'ortho.tab.overview', ar: 'البيانات', en: 'Overview' },
     { id: 'questionnaire', permKey: 'ortho.tab.questionnaire', ar: 'الاستبيان', en: 'Questionnaire' },
     { id: 'exam', permKey: 'ortho.tab.exam', ar: 'الفحص', en: 'Clinical Exam', hiddenForReception: true },
@@ -269,7 +267,6 @@ export const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
     { id: 'analysis', permKey: 'ortho.tab.analysis', ar: 'القياسات والتحليلات', en: 'Measurements', hiddenForReception: true },
     { id: 'diagnosis', permKey: 'ortho.tab.diagnosis', ar: 'المشكلات والتشخيص', en: 'Problems & Diagnosis', hiddenForReception: true },
     { id: 'plan', permKey: 'ortho.tab.plan', ar: 'خطة العلاج والأجهزة', en: 'Plan & Appliances', hiddenForReception: true },
-    ...(!unified ? [{ id: 'sessions', permKey: 'ortho.tab.sessions', ar: 'الشدّات والجلسات', en: 'Tightenings & Sessions', hiddenForReception: true } as const] : []),
     { id: 'retention', permKey: 'ortho.tab.retention', ar: 'التثبيت', en: 'Retention', hiddenForReception: true },
     { id: 'reports', permKey: 'ortho.tab.reports', ar: 'التقارير والطباعة', en: 'Reports & Slides', hiddenForReception: true },
   ];
@@ -284,7 +281,7 @@ export const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
         return hasPerm(t.permKey, defaultVisible);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [orthoPerms, blindEntryMode, user.role, unified],
+    [orthoPerms, blindEntryMode, user.role],
   );
 
   useEffect(() => {
@@ -497,7 +494,7 @@ export const PatientWorkspace: React.FC<PatientWorkspaceProps> = ({
               <PlanTab patient={draft} lang={lang} role={user.role} actorName={actorName} onChange={handleUpdate} />
             )}
             {activeTab === 'sessions' && visibleTabs.some((t) => t.id === 'sessions') && (
-              <div className={unified ? "w-full min-w-0 [&_form]:w-full" : undefined} data-testid={unified ? "unified-ortho-sessions" : undefined}>
+              <div className="w-full min-w-0 [&_form]:w-full" data-testid="unified-ortho-sessions">
               <SessionsTab
                 patient={draft}
                 settings={settings}

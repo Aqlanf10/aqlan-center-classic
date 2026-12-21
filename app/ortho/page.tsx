@@ -1,5 +1,6 @@
 "use client";
 
+import { orthoUnitHref } from "@/lib/patient-navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   friendlyDateLong, friendlyTime, reminderText, toWhatsAppNumber, unbookedFollowupText,
@@ -257,7 +258,7 @@ function LegacyOrthoFollowupPage() {
                       {appointment ? "واتساب تذكير" : "واتساب لترتيب متابعة"}
                     </a>
                   ) : null}
-                  <a href={`/patients/${row.patientId}?tab=treatment&sub=ortho&orthoCaseId=${row.caseId}`}
+                  <a href={orthoUnitHref(row.patientId, row.caseId)}
                     className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-600">
                     ملف التقويم
                   </a>

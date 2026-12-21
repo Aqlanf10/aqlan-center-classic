@@ -404,7 +404,7 @@ describe("owner lifetime, command and navigation contracts", () => {
     const upperA = find((node) => node.props["aria-label"] === "استخدام السلك العلوي المقترح");
     const lowerA = find((node) => node.props["aria-label"] === "استخدام السلك السفلي المقترح");
     const cancelA = button("إلغاء");
-    const referenceA = find((node) => node.type === "a" && node.props.href === "/patients/92001?tab=ortho");
+    const referenceA = find((node) => node.type === "a" && node.props.href === "/patients/92001?patientId=92001&orthoCaseId=95001&tab=treatment&sub=ortho");
     currentVisitId = 91002; await flush();
     await invoke(button("+ شدّة هذه الزيارة (تُحفظ مع التوقيع)"));
     const doneB = find((node) => node.props["aria-label"] === "ما نُفّذ في الشدّة");

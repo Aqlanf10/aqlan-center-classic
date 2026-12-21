@@ -1,5 +1,6 @@
 "use client";
 
+import { orthoUnitHref } from "@/lib/patient-navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "./SessionProvider";
 
@@ -58,7 +59,7 @@ export function OrthoPendingDecisions() {
       <ul className="space-y-1.5">
         {pending.map((row) => (
           <li key={row.adjustmentId} className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-100 bg-white px-2 py-1.5">
-            <a href={`/patients/${row.patientId}?tab=ortho`} className="font-extrabold text-navy-900 underline underline-offset-4">{row.patientName}</a>
+            <a href={orthoUnitHref(row.patientId)} className="font-extrabold text-navy-900 underline underline-offset-4">{row.patientName}</a>
             <span className="text-slate-600">{row.doneOn}{row.doctorName ? ` — ${row.doctorName}` : ""}{row.legacy ? " · حالة سابقة" : ""}</span>
             {canBill ? (
               <button type="button" onClick={() => void decide(row.adjustmentId, "billed")}
