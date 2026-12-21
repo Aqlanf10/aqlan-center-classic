@@ -82,7 +82,7 @@ describe("INV-LINK D — invoice-first journey", () => {
     // A real intake must retire the same-mounted pending-assessment banner without
     // leaving the tab, reloading the document, or relying on a window-focus refresh.
     await page.getByTestId("unified-ortho-unit").getByRole("form", { name: "فتح حالة تقويم" }).waitFor();
-    const workspace = await page.getByTestId("unified-ortho-unit").elementHandle();
+    const workspace = await page.getByTestId("patient-workspace").elementHandle();
     const initialDocument = await page.evaluate(() => performance.timeOrigin);
     await page.evaluate(() => {
       const state = { count: 0 };
@@ -106,6 +106,10 @@ describe("INV-LINK D — invoice-first journey", () => {
     expect(await workspace!.evaluate((element) => element.isConnected)).toBe(true);
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(initialDocument);
     await expect.poll(() => new URL(page.url()).searchParams.get("orthoCaseId")).toBe(String(bridged.rows[0].ortho_case_id));
+    // The patient shell survives. The case editor remounts after context verification.
+    const clinical = page.getByTestId("unified-ortho-unit").getByTestId("ortho-case-workspace");
+    await expect.poll(() => clinical.getAttribute("data-case-id")).toBe(String(bridged.rows[0].ortho_case_id));
+    expect(await clinical.getAttribute("data-patient-id")).toBe(String(patientId));
     expect(await page.evaluate(() => (window as unknown as { invoiceAssessmentFocusProbe: { count: number } }).invoiceAssessmentFocusProbe.count)).toBe(0);
     expect((await db.query(`SELECT id FROM ortho_cases WHERE patient_id = $1`, [patientId])).rows).toHaveLength(1);
     expect((await db.query(`SELECT id FROM invoices WHERE patient_id = $1`, [patientId])).rows).toHaveLength(1);
@@ -166,7 +170,7 @@ describe("INV-LINK D — invoice-first journey", () => {
       expect(text).not.toContain("بباقتها المفوترة تلقائيًا");
       expect(text).not.toContain("مقبول ماليًّا");
       await page.getByTestId("unified-ortho-unit").getByRole("form", { name: "فتح حالة تقويم" }).waitFor();
-      const workspace = await page.getByTestId("unified-ortho-unit").elementHandle();
+      const workspace = await page.getByTestId("patient-workspace").elementHandle();
       const initialDocument = await page.evaluate(() => performance.timeOrigin);
       await page.getByLabel("الفكّان المعالجان", { exact: true }).selectOption("both");
       const intake = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/ortho"
@@ -193,6 +197,10 @@ describe("INV-LINK D — invoice-first journey", () => {
       expect((await db.query(`SELECT id, origin, ortho_case_id FROM clinical_cases WHERE patient_id = $1`, [cancelledPatientId])).rows)
         .toEqual([{ id: caseId, origin: "invoice", ortho_case_id: orthoCases[0].id }]);
       await expect.poll(() => new URL(page.url()).searchParams.get("orthoCaseId")).toBe(String(orthoCases[0].id));
+      // The patient shell survives. The case editor remounts after context verification.
+      const clinical = page.getByTestId("unified-ortho-unit").getByTestId("ortho-case-workspace");
+      await expect.poll(() => clinical.getAttribute("data-case-id")).toBe(String(orthoCases[0].id));
+      expect(await clinical.getAttribute("data-patient-id")).toBe(String(cancelledPatientId));
       expect(await financialState()).toEqual(cancelled);
     } finally {
       await context.close();

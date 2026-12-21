@@ -81,6 +81,13 @@ describe("capability presentation", () => {
   expect(canonicalPageAllowed(visitPage, ["clinical.visits.document"], false, { patientScope: "none" })).toBe(false);
   // The patient list is exact; one patient's file is a separate, pattern-matched page.
   expect(isCanonicalPage("/patients/12")).toBe(true);
+  const bookmark = canonicalPageFor("/ceph/12")!;
+  expect(bookmark.href).toBe("/ceph/[id]");
+  expect(canonicalPageAllowed(bookmark, ["clinical.xrays.view"], false, { patientScope: "own" })).toBe(true);
+  expect(canonicalPageAllowed(bookmark, ["clinical.ortho.view"], false, { patientScope: "all" })).toBe(false);
+  expect(canonicalPageAllowed(bookmark, ["clinical.xrays.view"], false, { patientScope: "none" })).toBe(false);
+  expect(canonicalPagesFor([], true)).not.toContain(bookmark);
+  for (const path of ["/ceph", "/ceph/compare", "/ceph/0", "/ceph/12/edit"]) expect(canonicalPageFor(path)).toBeNull();
   expect(canonicalPageFor("/patients/12")?.href).toBe("/patients/[id]");
   expect(isCanonicalPage("/patients/12/ortho")).toBe(false);
   expect(isCanonicalPage("/patients/0")).toBe(false);

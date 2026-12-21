@@ -24,7 +24,10 @@ export async function openRetiredEditor(page: Page, origin: string, patientId: n
     if (!shell.ok()) throw Error("Could not load the built styles");
     const styles = [...(await shell.text()).matchAll(/href="(\/_next\/static\/[^"<>]+\.css(?:\?[^"<>]*)?)"/g)]
       .map(match => '<link rel="stylesheet" href="' + match[1] + '">').join("");
-    await page.route(origin + prefix + "/**", route => {
+    // Login installs the application's service worker. Its network-first
+    // navigation and JS fetches belong to the context, outside page.route.
+    const target = kind === "adjustments" ? page : page.context();
+    await target.route(origin + prefix + "/**", route => {
       const path = new URL(route.request().url()).pathname;
       if (route.request().method() !== "GET") return route.abort();
       if (path === prefix + "/bundle.js") return route.fulfill({ contentType: "application/javascript", body: source });
