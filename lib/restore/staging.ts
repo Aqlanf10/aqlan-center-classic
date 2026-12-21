@@ -7,6 +7,7 @@ import { parseDatabaseHost } from "../db-tls";
 import { restoreClientConfigFor, type RestoreClientTls } from "./client-config";
 import { readTarGzEntries } from "./archive";
 import { validateBackupArchive, type ValidationOk } from "./validate";
+import { portableRows, replayPortableRows } from "./portable";
 import { prepareBackupSql } from "./sql.mjs";
 import { finalizeRestoredStaffIdentityInTransaction } from "../staff-authority-lifecycle.mjs";
 import { randomUUID } from "node:crypto";
@@ -33,6 +34,8 @@ import { loginPhotoRestoreProblem } from "./login-photo";
  */
 
 export interface StagedRestoreOptions {
+  /** Unpinned device archives are data, never SQL programs. */
+  portable?: boolean;
   archivePath: string;
   maxTarBytes?: number;
   /** Dedicated trust anchor for the recovery endpoint only; never the app database. */
@@ -165,6 +168,7 @@ export async function stagedRestore(options: StagedRestoreOptions): Promise<Stag
     return result; // لا استعادة قاعدة أصلًا (P1.12)
   }
 
+  const portable = options.portable ? portableRows(validated.sql) : undefined;
   const client = new Client(restoreClientConfigFor(options.targetUrl, options.targetTls));
   try {
     await client.connect();
@@ -228,7 +232,25 @@ export async function stagedRestore(options: StagedRestoreOptions): Promise<Stag
           );
         }
         await client.query("SET CONSTRAINTS ALL DEFERRED");
-        await client.query(dataSql);
+        if (portable) {
+          await replayPortableRows(client, portable);
+          const { rows } = await client.query<{ storage_key: string; sha256: string; size_bytes: string }>(
+            "SELECT storage_key, sha256, size_bytes FROM patient_documents " +
+            "UNION ALL SELECT storage_key, sha256, size_bytes FROM expense_attachments");
+          const attachments = new Map(validated.documents.map(d => [d.relativePath, d]));
+          for (const row of rows) {
+            const file = attachments.get(row.storage_key);
+            if (!file || file.sha256 !== row.sha256 || file.bytes.length !== Number(row.size_bytes)) {
+              throw new Error("Restored document has no matching verified attachment.");
+            }
+          }
+          // A portable backup never grants access to its users.
+          await client.query("UPDATE users SET is_active = FALSE, permissions = NULL, password_hash = 'disabled-restore'");
+          await client.query("UPDATE ai_providers SET enabled = FALSE, api_key_enc = NULL, custom_headers = NULL");
+          await client.query("UPDATE ai_settings SET enabled = FALSE, api_key_enc = NULL");
+        } else {
+          await client.query(dataSql);
+        }
         // Historical archives have no writer identity. Keep issuance held until recovery can prove provenance.
         await client.query("SELECT aqlan_hold_restored_numbering(NULL)");
         if (canonicalSource) {

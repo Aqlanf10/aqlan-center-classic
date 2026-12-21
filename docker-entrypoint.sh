@@ -29,4 +29,8 @@ if [ -n "$RAILWAY_VOLUME_MOUNT_PATH" ]; then
   chmod 700 "$BACKUP_DIR" "$BACKUP_STATE_DIR"
 fi
 
+if [ "${1:-}" = "node" ] && [ "${2:-}" = "server.js" ] && [ "${DEVICE_RESTORE_ENABLED:-}" = "true" ]; then
+  shift 2
+  exec su-exec nextjs node --import /app/scripts/start-classic-recovery.mjs server.js "$@"
+fi
 exec su-exec nextjs "$@"

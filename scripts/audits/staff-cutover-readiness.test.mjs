@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { buildInventory } from './staff-cutover-readiness.mjs';
 const report=buildInventory();
 test('checked-in exhaustive source inventory has no drift or API export mismatch',()=>{
- assert.deepEqual(report,JSON.parse(readFileSync(new URL('../../docs/security/staff-cutover/inventory.json',import.meta.url))));
+ const committed=JSON.parse(readFileSync(new URL('../../docs/security/staff-cutover/inventory.json',import.meta.url)));
+ assert.equal(report.sourceDigest,committed.sourceDigest,'Source inventory digest drift. Current source '+report.sourceDigest);
+ assert.deepEqual(report,committed);
  assert.deepEqual(report.matrixExportMismatches,[]);
  assert.equal(new Set(report.routes.map(r=>`${r.method} ${r.route}`)).size,report.routes.length);
 });
