@@ -15,7 +15,8 @@ const { fullBackupBlocks } = await import("../../lib/fullBackup");
 const { DEVICE_RESTORE_CHUNK_BYTES } = await import("../../lib/restore/device-policy");
 const { runDeviceRestore, sendDeviceRestoreChunk, startDeviceRestore } = await import("../../lib/restore/device");
 
-it.each([false, true])("restores a database and byte-identical synthetic attachment, never changing the original (portable=%s)", async portable => {
+it.each(["pinned", "portable", "mini"])("restores a database and byte-identical synthetic attachment, never changing the original (%s)", async mode => {
+  const portable = mode !== "pinned";
   const tag = randomBytes(5).toString("hex");
   const sourceName = `aqlan_p1_device_${tag}`;
   const targetName = `aqlan_restore_${tag}`;
@@ -34,7 +35,19 @@ it.each([false, true])("restores a database and byte-identical synthetic attachm
     source = new Pool({ connectionString: sourceUrl });
     target = new Client({ connectionString: url.toString(), ssl: false });
     await target.connect();
-    await migrate(source, { apply: true });
+    if (mode === "mini") {
+      // The older Mini writer carries neither a patient_number_version nor a writer witness.
+      // Build a minimal source with only the shared columns and an actual photo link.
+      await source.query(`
+        CREATE TABLE settings(key text PRIMARY KEY, value text NOT NULL);
+        CREATE TABLE users(id serial PRIMARY KEY, username text, display_name text, password_hash text, role text);
+        CREATE TABLE patients(id serial PRIMARY KEY, patient_number text, full_name text, photo_document_id integer);
+        CREATE TABLE patient_documents(id serial PRIMARY KEY, patient_id integer REFERENCES patients(id),
+          kind text, title text, mime_type text, size_bytes bigint, sha256 text, storage_key text, uploaded_by text);
+      `);
+    } else {
+      await migrate(source, { apply: true });
+    }
     if (portable) await source.query("INSERT INTO users (username,display_name,password_hash,role) VALUES ('qa_restore','Fixture','synthetic','admin')");
     const original = await source.query("INSERT INTO patients (patient_number,full_name) VALUES ('QA-00001','Synthetic fixture') RETURNING id");
     const patientId = original.rows[0].id;
@@ -43,6 +56,7 @@ it.each([false, true])("restores a database and byte-identical synthetic attachm
     const key = `qa/${digest(file)}.png`;
     await source.query(`INSERT INTO patient_documents (patient_id, kind, title, mime_type, size_bytes, sha256, storage_key, uploaded_by)
       VALUES ($1,'xray','Synthetic X-ray','image/png',$2,$3,$4,'fixture')`, [patientId, file.length, digest(file), key]);
+    if (mode === "mini") await source.query("UPDATE patients SET photo_document_id=(SELECT id FROM patient_documents)");
     const client = await source.connect();
     let archive: Buffer;
     try {
@@ -68,6 +82,10 @@ it.each([false, true])("restores a database and byte-identical synthetic attachm
     }
     const query = "SELECT id, patient_number, full_name FROM patients ORDER BY id";
     expect((await target.query(query)).rows).toEqual((await source.query(query)).rows);
+    if (mode === "mini") {
+      const link = await target.query("SELECT p.patient_number_version::int AS version, d.storage_key FROM patients p JOIN patient_documents d ON d.id=p.photo_document_id AND d.patient_id=p.id");
+      expect(link.rows).toEqual([{ version: 1, storage_key: key }]);
+    }
     expect(await readFile(path.join(root, `documents-${id}`, key))).toEqual(file);
     expect((await target.query("SELECT state FROM patient_number_writer")).rows[0]?.state).toBe("restored");
     await expect(stat(path.join(root, "incoming.tar.gz"))).rejects.toMatchObject({ code: "ENOENT" });

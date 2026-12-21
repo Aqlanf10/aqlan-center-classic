@@ -235,7 +235,8 @@ export async function stagedRestore(options: StagedRestoreOptions): Promise<Stag
         if (portable) {
           await replayPortableRows(client, portable);
           const { rows } = await client.query<{ storage_key: string; sha256: string; size_bytes: string }>(
-            "SELECT storage_key, sha256, size_bytes FROM patient_documents");
+            "SELECT storage_key, sha256, size_bytes FROM patient_documents " +
+            "UNION ALL SELECT storage_key, sha256, size_bytes FROM expense_attachments");
           const attachments = new Map(validated.documents.map(d => [d.relativePath, d]));
           for (const row of rows) {
             const file = attachments.get(row.storage_key);

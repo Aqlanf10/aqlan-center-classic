@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { chmod, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { DEVICE_RESTORE_CHUNK_BYTES, deviceRestoreConfig } from "../lib/restore/device-policy";
-import { cancelDeviceRestoreUpload, deviceRestoreStatus, runDeviceRestore, sendDeviceRestoreChunk, startDeviceRestore } from "../lib/restore/device";
+import { recoveryTargetKey, selectedEnvironment } from "../lib/restore/selection.mjs";
+import { approveDeviceSelection, revertDeviceSelection, cancelDeviceRestoreUpload, deviceRestoreStatus, runDeviceRestore, sendDeviceRestoreChunk, startDeviceRestore } from "../lib/restore/device";
 import { readTarGzEntries } from "../lib/restore/archive";
 
 const pg = vi.hoisted(() => ({ connect: vi.fn(), query: vi.fn(), end: vi.fn() }));
@@ -141,6 +142,20 @@ it("rejects wrong archive bytes before opening the target or rechecking authorit
   expect(await deviceRestoreStatus(config, user)).toMatchObject({ phase: "uploading", received: 0 });
 });
 
+it("allows another unpinned file after malformed input without occupying an empty target", async () => {
+  const config = { ...await fixture(), portable: true, digest: "", bytes: 0 };
+  const digest = createHash("sha256").update(sample).digest("hex");
+  const first = await startDeviceRestore(config, user, sample.length, undefined, digest);
+  await sendDeviceRestoreChunk(config, user, first.id!, 0, sample);
+  await expect(startDeviceRestore(config, user, sample.length, undefined, "1".repeat(64)))
+    .rejects.toMatchObject({ status: 409 });
+  await expect(runDeviceRestore(config, user, first.id!, async () => {})).rejects.toMatchObject({ status: 422 });
+  expect(await deviceRestoreStatus(config, user)).toEqual({ phase: "idle" });
+  const next = await startDeviceRestore(config, user, sample.length + 1, undefined, "1".repeat(64));
+  expect(next).toMatchObject({ phase: "uploading", received: 0 });
+  expect(next.id).not.toBe(first.id);
+});
+
 it("bounds expanded archive size", async () => {
   const config = await fixture();
   const archive = path.join(config.root, "synthetic.tar.gz");
@@ -174,5 +189,47 @@ it("requires a dedicated CA for a separate private hosted restore without changi
       expect(deviceRestoreConfig({ ...hosted, DEVICE_RESTORE_TLS_ROOT_CERT_PEM: restoreCa, ...wrong })).toBeNull();
     }
     expect(process.env.PGSSL_ROOT_CERT_PEM).toBe(mainCa);
+  } finally { vi.unstubAllEnvs(); }
+});
+
+it.skipIf(process.platform === "win32")("requires a matching verified owner, persists the decision, and reverses it without a database drop", async () => {
+  const { root } = await fixture();
+  const project = "2e4d5c88-e954-45b2-b714-b17d497ada4e";
+  const trial = "aaa30ab0-259a-4799-949c-49aac83f3f32";
+  const env = {
+    ...base, RAILWAY_PROJECT_ID: project, AQLAN_TRIAL_RAILWAY_PROJECT_ID: project,
+    RAILWAY_ENVIRONMENT_ID: trial, DEVICE_RESTORE_RAILWAY_ENVIRONMENT_ID: trial,
+    RAILWAY_SERVICE_ID: "97fafe21-529e-48dd-baa5-b3e5a876362a", RAILWAY_ENVIRONMENT_NAME: "classic-test",
+    DATABASE_ENVIRONMENT: "staging", SESSION_SECRET: "x".repeat(44),
+    DEVICE_RESTORE_TLS_ROOT_CERT_PEM: "-----BEGIN CERTIFICATE-----\nSYNTHETIC-RESTORE-ANCHOR\n-----END CERTIFICATE-----",
+    DATABASE_URL: "postgresql://app@original.railway.internal/clinic",
+    DEVICE_RESTORE_DATABASE_URL: "postgresql://restore@isolated.railway.internal/aqlan_restore_trial",
+    DEVICE_RESTORE_TRUSTED_BYTES: undefined, DEVICE_RESTORE_TRUSTED_SHA256: undefined,
+    DEVICE_RESTORE_PRIVATE_DIR: root, RAILWAY_VOLUME_MOUNT_PATH: path.dirname(root),
+  };
+  const config = deviceRestoreConfig(env)!;
+  expect(config).toMatchObject({ portable: true, bytes: 0 });
+  const id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+  const check = async () => ({ id: user, username: "fixture", password_hash: "fixture", permissions: null });
+  const state = { phase: "complete", eligible: true, actorId: user, id, patients: 1, invoices: 2,
+    portableBytes: sample.length, archiveSha256: base.DEVICE_RESTORE_TRUSTED_SHA256,
+    targetKey: recoveryTargetKey(config.url, config.tls?.rootCertPem) };
+  await mkdir(path.join(root, "documents-" + id), { mode: 0o700 });
+  await writeFile(path.join(root, "state.json"), JSON.stringify(state));
+  for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+  try {
+    await expect(approveDeviceSelection(config, user + 1, id, check)).rejects.toMatchObject({ status: 409 });
+    expect(pg.connect).not.toHaveBeenCalled();
+    const summary = { rows: [{ patients: 1, invoices: 2, extra: false, conflict: false }] };
+    pg.query.mockResolvedValueOnce({}).mockResolvedValueOnce({}).mockResolvedValueOnce(summary).mockResolvedValueOnce({ rowCount: 0 });
+    await expect(approveDeviceSelection(config, user, id, check)).rejects.toMatchObject({ status: 409 });
+    expect(await selectedEnvironment(env)).toBeNull();
+    pg.query.mockResolvedValueOnce({}).mockResolvedValueOnce({}).mockResolvedValueOnce(summary).mockResolvedValueOnce({ rowCount: 1 });
+    expect(await approveDeviceSelection(config, user, id, check)).toMatchObject({ approved: true });
+    expect(await selectedEnvironment(env)).toMatchObject({ DEVICE_RESTORE_ACTIVE_ID: id });
+    vi.stubEnv("DEVICE_RESTORE_ACTIVE_ID", id);
+    await expect(revertDeviceSelection(user, id, check)).resolves.toEqual({ rollbackPending: true });
+    expect(await selectedEnvironment(env)).toBeNull();
+    expect(pg.query.mock.calls.map(call => call[0]).join("\n")).not.toMatch(/\b(DROP|TRUNCATE|DELETE)\b/i);
   } finally { vi.unstubAllEnvs(); }
 });
