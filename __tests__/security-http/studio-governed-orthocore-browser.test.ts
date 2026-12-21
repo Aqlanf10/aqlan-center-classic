@@ -70,6 +70,11 @@ it.each([390, 1280])("keeps both questionnaire edits in the same unit during a r
     });
     await medical.getByRole("button", { name: "لا يوجد", exact: true }).click();
     await expect.poll(() => versions.length, { timeout: 15_000 }).toBe(1);
+    const confirmations: string[] = [];
+    page.once("dialog", async dialog => { confirmations.push(dialog.message()); await dialog.dismiss(); });
+    await page.getByRole("button", { name: "وحدة التقويم", exact: true }).click();
+    expect(confirmations).toEqual(["في تعديل تقويم غير محفوظ. هل تريد مغادرة الحالة؟"]);
+    expect(await studio.isVisible()).toBe(true);
     await dental.getByRole("button", { name: "مسجل", exact: true }).click();
     await dental.getByRole("textbox").fill("مراجعة سنية اصطناعية");
     releaseFirst();
@@ -222,3 +227,47 @@ it.each([390, 1280])("opens a single wide unified workspace on the existing adju
     expect(await page.getByTestId("orthocore-session-tightening-form").count()).toBe(0);
   } finally { await context.close(); }
 }, 90_000);
+
+
+it("opens scoped bookmarks and saved history in one unit and refuses foreign or ambiguous cases", async () => {
+  const { patientId, caseId } = await syntheticCase("SYN-ORTHO-LINK-A");
+  const other = await syntheticCase("SYN-ORTHO-LINK-B");
+  const context = await journey.browser.newContext({ viewport: { width: 390, height: 850 }, locale: "ar" });
+  try {
+    const page = await context.newPage();
+    await journey.browserLogin(page, "owner");
+    const requested: string[] = [];
+    page.on("request", req => {
+      const { pathname } = new URL(req.url());
+      if (/^\/api\/ortho\/\d+\/workspace$/.test(pathname)) requested.push(pathname);
+    });
+    const url = `${journey.baseUrl}/patients/${patientId}?tab=ortho&orthoCaseId=`;
+    const unit = page.getByTestId("unified-ortho-unit");
+    const workspace = unit.getByTestId("ortho-case-workspace");
+    for (const [query, label] of [
+      ["pillar=prescription", "خطة العلاج والأجهزة"], ["pillar=retention", "التثبيت"],
+      ["orthoTab=media", "الصور والأشعة"], ["orthoTab=overview", "البيانات"],
+    ]) {
+      await page.goto(url + caseId + "&" + query);
+      await workspace.waitFor();
+      expect(await unit.count()).toBe(1);
+      expect(await workspace.getAttribute("data-patient-id")).toBe(String(patientId));
+      expect(await workspace.getAttribute("data-case-id")).toBe(String(caseId));
+      await expect.poll(() => workspace.getByRole("button", { name: label, exact: true }).getAttribute("aria-pressed")).toBe("true");
+    }
+    await unit.getByRole("button", { name: "عرض حالات التقويم", exact: true }).click();
+    await unit.getByRole("button", { name: "عرض تفاصيل الحالة", exact: true }).click();
+    await unit.getByTestId("canonical-ortho-detail").waitFor();
+    for (const editor of ["canonical-ortho-lifecycle", "canonical-ortho-strategy-editor", "canonical-ceph-create"]) {
+      expect(await page.getByTestId(editor).count()).toBe(0);
+    }
+    expect(new Set(requested)).toEqual(new Set([`/api/ortho/${caseId}/workspace`]));
+    requested.length = 0;
+    for (const ref of [String(other.caseId), caseId + "&orthoCaseId=" + other.caseId, caseId + "&patientId=" + other.patientId]) {
+      await page.goto(url + ref);
+      await unit.getByText(/لم تُفتح حالة بديلة/).waitFor();
+      expect(await workspace.count()).toBe(0);
+    }
+    expect(requested).toEqual([]);
+  } finally { await context.close(); }
+}, 120_000);

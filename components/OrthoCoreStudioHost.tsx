@@ -16,6 +16,9 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import PatientResponsibilitySettings from "./PatientResponsibilitySettings";
+import { LegacyOnboardingChecklist } from "./LegacyOnboardingChecklist";
+import { OrthoFollowupCoveragePanel } from "./OrthoFollowupCoveragePanel";
 import { OrthoPackageLink } from "./OrthoPackageLink";
 import TreatmentFinancialContext from "./TreatmentFinancialContext";
 import { QuickAppointmentModal } from "./QuickAppointmentModal";
@@ -59,6 +62,7 @@ interface OrthoCaseSummary {
   note: string | null;
   responsibleDoctorName: string | null;
   baselineKind?: "legacy" | null;
+  legacyFinancialMode?: string | null;
 }
 
 interface LabOrderSummary {
@@ -471,7 +475,15 @@ export function OrthoCoreStudioHost({
   const canEditCase = session?.canonical
     ? session.isOwner || session.capabilities?.includes("clinical.ortho.edit")
     : session?.role === "admin" || session?.role === "doctor";
-  const canLinkPlan = !!canEditCase;
+  const isRunning = activeCase?.status === "active" || activeCase?.status === "retention";
+  const canLinkPlan = activeCase?.planId != null && (session?.role === "admin" || session?.role === "reception" ||
+    (session?.role === "doctor" && session.permissions?.canEditPlans !== false));
+  const [referenceRevision, setReferenceRevision] = useState(0);
+  const refreshReferences = () => {
+    setReferenceRevision(value => value + 1);
+    void loadCases(true);
+    onClinicalChange?.();
+  };
   const canBook = !session?.canonical || session.isOwner || session.capabilities?.includes("appointments.create");
   const showMoney = session?.canonical
     ? session.isOwner || session.capabilities?.includes("finance.invoices.view") === true
@@ -818,19 +830,21 @@ export function OrthoCoreStudioHost({
         </form>
       )}
 
-      {/* Native AQLAN Center Mini Financial & Package Integration for Active Ortho Case */}
+      {/* Case responsibility, follow-up coverage and associated financial references */}
       {activeCase && workspaceData && !workspaceData.blindEntryMode && session?.role !== "assistant" && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <OrthoPackageLink
-            caseId={activeCase.id}
-            patientId={patientId}
-            planId={activeCase.planId}
-            canLink={canLinkPlan}
-            onChanged={() => {
-              void loadCases(true);
-              onClinicalChange?.();
-            }}
-          />
+          {!session?.canonical && isRunning && (
+            <div className="min-w-0 space-y-2" key={activeCase.id}>
+              <PatientResponsibilitySettings patientId={patientId} kind="ortho" sourceId={activeCase.id} onSaved={refreshReferences} />
+              <OrthoFollowupCoveragePanel patientId={patientId} orthoCaseId={activeCase.id} onSaved={refreshReferences} />
+              <LegacyOnboardingChecklist patientId={patientId} caseId={activeCase.id} planId={activeCase.planId}
+                refreshRevision={referenceRevision} onOpenAccount={onOpenAccount ? () => onOpenAccount(activeCase.id) : undefined} />
+              {(activeCase.baselineKind !== "legacy" || activeCase.legacyFinancialMode === "installments") && (
+                <OrthoPackageLink patientId={patientId} caseId={activeCase.id} planId={activeCase.planId}
+                  canLink={canLinkPlan} onChanged={refreshReferences} />
+              )}
+            </div>
+          )}
           {showMoney && (
             <div className="space-y-1">
               <TreatmentFinancialContext

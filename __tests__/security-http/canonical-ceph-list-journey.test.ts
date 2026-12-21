@@ -60,7 +60,7 @@ it("browser: mobile saved-value list with draft warning and no tracer, image, fi
  }finally{await context.close();}
 });
 it("browser: a role label without imaging grant has no entrance",async()=>{
- const context=await journey.browser.newContext();try{const page=await context.newPage();await journey.browserLogin(page,"denied");await page.goto(`${journey.baseUrl}/patients/${ids.own}`);await page.getByRole("button",{name:"عرض حالات التقويم"}).waitFor();expect(await page.getByRole("button",{name:"عرض دراسات السيفالومتري"}).count()).toBe(0);}finally{await context.close();}
+ const context=await journey.browser.newContext();try{const page=await context.newPage();await journey.browserLogin(page,"denied");await page.goto(`${journey.baseUrl}/patients/${ids.own}`);await page.getByRole("button",{name:"وحدة التقويم"}).waitFor();expect(await page.getByRole("button",{name:"عرض دراسات السيفالومتري"}).count()).toBe(0);}finally{await context.close();}
 });
 it("browser: foreign/malformed payload and failed refresh retire saved results without a false empty list",async()=>{
  const context=await journey.browser.newContext();try{

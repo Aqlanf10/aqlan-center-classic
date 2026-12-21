@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
@@ -24,7 +27,7 @@ it("HTTP: a scoped uploader receives explicit minimal new-draft choices", async 
 const drafts = async () => (await journey.db.query("SELECT id,document_id,phase,xray_date::text AS recorded_day,device FROM ceph_analyses WHERE patient_id=$1 AND status='draft'", [patientId])).rows;
 const audits = async () => Number((await journey.db.query("SELECT count(*)::int n FROM audit_log WHERE action='ceph.create' AND entity_id IN (SELECT id::text FROM ceph_analyses WHERE patient_id=$1)", [patientId])).rows[0].n);
 async function open(page: import("playwright").Page, key: keyof typeof ACCOUNTS = "own") {
- page.setDefaultTimeout(10000); await journey.browserLogin(page,key); await page.goto(`${journey.baseUrl}/patients/${patientId}`); await page.getByRole("button",{name:"عرض دراسات السيفالومتري",exact:true}).click(); const editor=page.getByTestId("canonical-ceph-create");await editor.getByRole("button",{name:"فتح مسودة جديدة",exact:true}).click();await editor.getByLabel("الصورة المسجلة",{exact:true}).waitFor();return editor;
+ page.setDefaultTimeout(10000); await journey.browserLogin(page,key); await openRetiredEditor(page, journey.baseUrl, patientId, "studies"); await page.getByRole("button",{name:"عرض دراسات السيفالومتري",exact:true}).click(); const editor=page.getByTestId("canonical-ceph-create");await editor.getByRole("button",{name:"فتح مسودة جديدة",exact:true}).click();await editor.getByLabel("الصورة المسجلة",{exact:true}).waitFor();return editor;
 }
 it("HTTP: independent upload permission, scope, strict URL and explicit projection allowlist",async()=>{
  const path=`/api/patients/${patientId}/ceph?create=1`;expect((await journey.api(path,"")).status).toBe(401);
@@ -69,7 +72,7 @@ it("browser: revocation while armed refuses the server command and retires choic
 });
 it("browser: late context and a forged wrong-patient context never restore hidden choices",async()=>{
  const context=await journey.browser.newContext();let release!:()=>void,reached!:()=>void,finished!:()=>void;const held=new Promise<void>(r=>{release=r;}),ready=new Promise<void>(r=>{reached=r;}),done=new Promise<void>(r=>{finished=r;});
- try{const page=await context.newPage();await journey.browserLogin(page,"own");await page.goto(`${journey.baseUrl}/patients/${patientId}`);await page.getByRole("button",{name:"عرض دراسات السيفالومتري",exact:true}).click();await page.route(`**/api/patients/${patientId}/ceph?create=1`,async route=>{try{const response=await route.fetch();reached();await held;await route.fulfill({response}).catch(()=>undefined);}finally{finished();}});await page.getByTestId("canonical-ceph-create").getByRole("button",{name:"فتح مسودة جديدة",exact:true}).click();await ready;await page.getByRole("button",{name:"إغلاق الدراسات",exact:true}).click();release();await done;expect(await page.getByLabel("الصورة المسجلة",{exact:true}).count()).toBe(0);
+ try{const page=await context.newPage();await journey.browserLogin(page,"own");await openRetiredEditor(page, journey.baseUrl, patientId, "studies");await page.getByRole("button",{name:"عرض دراسات السيفالومتري",exact:true}).click();await page.route(`**/api/patients/${patientId}/ceph?create=1`,async route=>{try{const response=await route.fetch();reached();await held;await route.fulfill({response}).catch(()=>undefined);}finally{finished();}});await page.getByTestId("canonical-ceph-create").getByRole("button",{name:"فتح مسودة جديدة",exact:true}).click();await ready;await page.getByRole("button",{name:"إغلاق الدراسات",exact:true}).click();release();await done;expect(await page.getByLabel("الصورة المسجلة",{exact:true}).count()).toBe(0);
  await page.unroute(`**/api/patients/${patientId}/ceph?create=1`);await page.route(`**/api/patients/${patientId}/ceph?create=1`,async route=>{const response=await route.fetch(),body=await response.json();body.patientId=2147483647;await route.fulfill({response,json:body});});await page.getByRole("button",{name:"عرض دراسات السيفالومتري",exact:true}).click();await page.getByTestId("canonical-ceph-create").getByText(/تعذّر تحميل خيارات المسودة/).waitFor();expect(await page.getByLabel("الصورة المسجلة",{exact:true}).count()).toBe(0);expect(await drafts()).toEqual([]);
  }finally{release();await context.close();}
 });

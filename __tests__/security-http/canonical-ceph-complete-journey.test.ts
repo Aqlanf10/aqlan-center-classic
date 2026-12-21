@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { openCanonicalJourney, type CanonicalJourney } from "./_canonical-journey-harness";
 import { REQUIRED_LANDMARKS } from "../../lib/ceph";
@@ -48,7 +51,7 @@ it("HTTP: committed approval cannot replay and incomplete geometry refuses witho
  const draft=(await seedCanonicalCeph(journey.db,{patientId,status:"draft"})).id;const response=await complete(cookie,draft,{expectedVersion:await version(cookie,draft)});expect(response.status).toBe(409);expect((await response.json()).code).toBe("ceph_complete_conditions");
 });
 async function openEditor(page: import("playwright").Page, key: keyof typeof ACCOUNTS = "own", signed = false, arm = true) {
-  page.setDefaultTimeout(10000); if (!signed) await journey.browserLogin(page, key); await page.goto(`${journey.baseUrl}/patients/${patientId}`);
+  page.setDefaultTimeout(10000); if (!signed) await journey.browserLogin(page, key); await openRetiredEditor(page, journey.baseUrl, patientId, "studies");
   await page.getByRole("button", { name: "عرض دراسات السيفالومتري", exact: true }).click(); await page.getByRole("button", { name: "عرض الدراسة المحفوظة", exact: true }).click();
   const editor = page.getByTestId("canonical-ceph-complete"); await editor.waitFor();
   if (arm) { await editor.getByRole("button", { name: "مراجعة اعتماد الدراسة", exact: true }).click(); }

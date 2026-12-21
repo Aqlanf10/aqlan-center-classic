@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { mkdir, writeFile } from "node:fs/promises";
 import { Client } from "pg";
 import { chromium, type Browser, type Page } from "playwright";
@@ -92,7 +95,7 @@ async function open(width: number) {
     const [response] = await Promise.all([
       page.waitForResponse((one) => one.request().method() === "GET" && new URL(one.url()).pathname === "/api/ortho"
         && new URL(one.url()).searchParams.get("patientId") === String(patientId)),
-      page.goto(`${baseUrl}/patients/${patientId}?tab=ortho`, { waitUntil: "domcontentloaded" }),
+      openRetiredEditor(page, baseUrl, patientId, "adjustments"),
     ]);
     expect(response.status()).toBe(200);
     const payload = await response.json() as { cases: Array<{ id: number; patientId: number; bracketSystem: string }> };
@@ -175,7 +178,7 @@ async function captureRetry(page: Page, width: number) {
   expect(geometry.original.every((point) => !point.insidePaintedShape || point.hit)).toBe(true);
 }
 
-describe("PatientOrtho parent-read safety on the real built RTL patient page", () => {
+describe("PatientOrtho parent-read safety on the isolated RTL editor", () => {
   it.each([1280, 390])("hides denied/failed clinical content, restores an opaque draft and retries by keyboard at %ipx", async (width) => {
     const before = await storedState(); const f = await open(width);
     try {

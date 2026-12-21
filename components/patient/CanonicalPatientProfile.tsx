@@ -276,7 +276,8 @@ export function CanonicalPatientProfile({ patientId, initialSearch = "" }: { pat
                     ? () => revealPatientSection("canonical-invoice-lab-orders") : undefined,
                 }}
                 onNavigationGuardChange={registerOrthoGuard}
-                savedCaseDetails={<CanonicalOrthoCases patientId={patientId} ownerKey={session.username} />}
+                savedCaseDetails={<CanonicalOrthoCases patientId={patientId} ownerKey={session.username}
+                  canReadCoverage={session.isOwner === true || session.capabilities?.includes("finance.agreements.manage") === true} />}
                 savedCephStudies={canViewOldCeph ? <CanonicalCephStudies patientId={patientId} ownerKey={session.username} canAnalyze={false} /> : undefined} />}
           </div> : null}
         </section>

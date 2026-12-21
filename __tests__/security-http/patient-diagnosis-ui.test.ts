@@ -1,10 +1,13 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { Client } from "pg";
 import { mkdir, writeFile } from "node:fs/promises";
 import { authedMutation, baseUrl, harness, TEST_USERS, type Session } from "./_server";
 
-// Remote CI built-app acceptance only. The existing harness owns its isolated
+// Isolated CI editor regression. The existing harness owns its isolated
 // database and real cookie authentication. Authorized diagnosis saves reach the
 // real route; only the explicit failure-read test intercepts a diagnosis GET.
 let browser: Browser, db: Client;
@@ -68,11 +71,8 @@ async function fixture(width: number, session: Pick<Session, "cookie"> = h.sessi
     if (request.method() === "GET" && url.pathname === `/api/patients/${patient}/diagnoses`) diagnosisReads.push(url.search);
   });
   const open = async () => {
-    await page.goto(`${baseUrl}/patients/${patient}?tab=treatment&sub=ortho`, { waitUntil: "domcontentloaded" });
-    if (width < 640) {
-      await page.getByTestId("patient-treatment-section").waitFor();
-      await expect.poll(() => page.getByTestId("patient-treatment-section").inputValue()).toBe("ortho");
-    } else await page.getByTestId("patient-subtab-ortho").waitFor();
+    await openRetiredEditor(page, baseUrl, patient, "adjustments");
+    await page.getByTestId("draft-target-ortho").waitFor();
     const card = caseCard(page, "A"); await card.getByRole("button", { name: /السجلات/ }).click();
     const panel = diagnosisPanel(card, page); await panel.getByRole("heading", { name: /التشخيص السريري لهذه الحالة/ }).waitFor();
     return panel;
@@ -80,7 +80,7 @@ async function fixture(width: number, session: Pick<Session, "cookie"> = h.sessi
   return { context, page, open, unexpected, pageErrors, writes, diagnosisReads };
 }
 
-describe("case-scoped diagnosis on the built RTL patient page", () => {
+describe("case-scoped diagnosis on the isolated RTL editor", () => {
   it.each([1280, 390])("reads one case, saves through the real route and captures RTL at %s", async width => {
     const f = await fixture(width, h.sessions.doctorA, true);
     try {

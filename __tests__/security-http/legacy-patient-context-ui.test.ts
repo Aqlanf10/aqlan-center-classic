@@ -133,6 +133,8 @@ describe("legacy patient entry and plan context in the real RTL UI", () => {
       await fits(f.page);
       await screenshotFromTop(f.page, `.settings-ui-artifacts/legacy-patient-plan-${width}.png`);
       const historyLength = await f.page.evaluate(() => window.history.length);
+      const unit = f.page.getByTestId("unified-ortho-unit");
+      const exactCase = unit.getByTestId(`ortho-case-${caseId}`);
       await link.click();
       await expect.poll(() => exactCase.getAttribute("aria-pressed")).toBe("true");
       await exactCase.getByText("بدأ قبل النظام", { exact: true }).waitFor();
@@ -149,8 +151,6 @@ describe("legacy patient entry and plan context in the real RTL UI", () => {
       await f.page.locator('[data-testid="patient-account-currency-banner"][data-currency="SAR"]').waitFor();
       await f.page.goForward();
       await expect.poll(() => f.page.url()).toBe(orthoUrl);
-      const unit = f.page.getByTestId("unified-ortho-unit");
-      const exactCase = unit.getByTestId(`ortho-case-${caseId}`);
       await exactCase.waitFor({ state: "visible" });
       expect(await exactCase.count()).toBe(1);
       await f.page.getByText("بدأ قبل النظام", { exact: true }).waitFor();

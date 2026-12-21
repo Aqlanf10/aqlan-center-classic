@@ -1,10 +1,13 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { mkdir } from "node:fs/promises";
 import { Client } from "pg";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseUrl, harness, TEST_USERS } from "./_server";
 
-// Actual built Next patient page, CSS, SessionProvider, PatientOrtho and Ceph
+// Isolated editor with built Next styles, CSS, SessionProvider, PatientOrtho and Ceph
 // handlers. Only one armed synthetic Ceph POST and synthetic image bytes are
 // intercepted. No browser mutation reaches the isolated server, and no real
 // patient, financial record, storage object or Production service is touched.
@@ -115,7 +118,7 @@ async function fixture(width: number) {
   });
   const page = await context.newPage(); page.on("pageerror", (error) => errors.push(error.message));
   try {
-    const response = await page.goto(baseUrl + "/patients/" + patientId + "?tab=treatment&sub=ortho", { waitUntil: "domcontentloaded" });
+    const response = await openRetiredEditor(page, baseUrl, patientId, "adjustments");
     expect(response?.status()).toBe(200);
     const card = caseCard(page); await card.waitFor();
     await card.getByRole("button", { name: /السجلات/ }).click();
@@ -157,7 +160,7 @@ async function captureWarning(page: Page, warning: Locator, width: number) {
   expect(bounds.clear).toEqual([true, true, true, true, true]);
 }
 
-describe("PatientCeph delayed writes on the real built patient page", () => {
+describe("PatientCeph delayed writes on the isolated editor", () => {
   for (const mode of ["cancel", "pillar"] as const) {
     it.each([1280, 390])("retires a delayed POST after " + mode + " at %ipx", async (width) => {
       const before = await storedState(), f = await fixture(width);
@@ -191,7 +194,7 @@ describe("PatientCeph delayed writes on the real built patient page", () => {
       expect(await f.card.getByRole("button", { name: OPEN, exact: true }).isDisabled()).toBe(false);
       await captureWarning(f.page, warning, width);
       expect(f.posts).toHaveLength(1); expect(f.posts[0].body).toMatchObject({ documentId, orthoCaseId: caseId });
-      expect(new URL(f.page.url()).pathname).toBe("/patients/" + patientId);
+      expect(new URL(f.page.url()).pathname).toBe("/__tests__/retired-orthodontic-editors/adjustments/" + patientId);
       f.assertIsolated(); expect(await storedState()).toEqual(before);
     } finally { await f.context.close(); }
   });

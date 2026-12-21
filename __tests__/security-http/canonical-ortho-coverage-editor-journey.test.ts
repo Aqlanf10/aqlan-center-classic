@@ -1,3 +1,6 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -37,7 +40,7 @@ it("HTTP: explicit source context rejects unknown/duplicate queries, command que
  const cookie=(await journey.login("own")).cookie;for(const suffix of["&edit=0","&edit=1&edit=1","&edit=1&force=1"])expect((await journey.api(path()+suffix,cookie)).status).toBe(400);for(const method of["POST","PUT"])expect((await journey.api(editPath(),cookie,{method,body:JSON.stringify(command)})).status).toBe(400);await journey.db.query("UPDATE patients SET primary_doctor_id=NULL WHERE id=$1",[patientId]);expect((await journey.api(editPath(),cookie)).status).toBe(404);expect(await counts()).toEqual({revisions:0,rejections:0,audits:0});
 });
 const region=(page:import("playwright").Page)=>page.getByRole("region",{name:"نطاق المتابعات الروتينية للتقويم",exact:true});
-async function navigate(page:import("playwright").Page,key:keyof typeof ACCOUNTS="own",login=true){if(login)await journey.browserLogin(page,key);await page.goto(`${journey.baseUrl}/patients/${patientId}`);await page.getByRole("button",{name:"عرض حالات التقويم",exact:true}).click();await page.getByRole("button",{name:"عرض تفاصيل الحالة",exact:true}).click();await region(page).waitFor();}
+async function navigate(page:import("playwright").Page,key:keyof typeof ACCOUNTS="own",login=true){if(login)await journey.browserLogin(page,key);await openRetiredEditor(page, journey.baseUrl, patientId, "cases");await page.getByRole("button",{name:"عرض حالات التقويم",exact:true}).click();await page.getByRole("button",{name:"عرض تفاصيل الحالة",exact:true}).click();await region(page).waitFor();}
 async function open(page:import("playwright").Page,key:keyof typeof ACCOUNTS="own",login=true){await navigate(page,key,login);await region(page).getByRole("button",{name:/^نطاق المتابعات الروتينية ضمن الاتفاق/}).click();await region(page).getByLabel("مصدر تغطية المتابعات",{exact:true}).waitFor();}
 async function fill(page:import("playwright").Page,reason="اتفاق تجريبي للمتابعات الروتينية"){const r=region(page);await r.getByLabel("مصدر تغطية المتابعات",{exact:true}).selectOption(`${command.source.invoiceId}:${command.source.planItemId}`);await r.getByLabel("قرار نطاق المتابعات",{exact:true}).selectOption("included");await r.getByLabel("سبب اعتماد نطاق المتابعات",{exact:true}).fill(reason);await r.getByRole("checkbox").check();}
 it.each(["owner","own"]as const)("browser: %s explicitly selects source and scope; 390px editor keeps money unchanged",async key=>{

@@ -120,7 +120,7 @@ async function open(width: number, targetPatientId = patientId) {
     await page.goto(`${baseUrl}/patients/${targetPatientId}?tab=ortho`, { waitUntil: "domcontentloaded" });
     await expect.poll(() => pending.length).toBe(1);
     const panel = page.getByRole("region", { name: "اتفاق التقويم", exact: true });
-    await page.getByText("رابط خطة أقساط قديم · للتوافق فقط", { exact: true }).click();
+    await page.getByTestId("unified-ortho-unit").getByTestId("ortho-case-workspace").waitFor();
     await panel.waitFor();
     return {
       context, page, panel, pending,

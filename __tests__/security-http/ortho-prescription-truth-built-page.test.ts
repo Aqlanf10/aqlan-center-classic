@@ -1,10 +1,13 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { mkdir, writeFile } from "node:fs/promises";
 import { Client } from "pg";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseUrl, harness } from "./_server";
 
-// CI-only built Next page acceptance. All rows are isolated synthetic fixtures;
+// CI-only editor regression. All rows are isolated synthetic fixtures;
 // browser writes and external requests are blocked before reaching a server.
 let h: Awaited<ReturnType<typeof harness>>;
 let db: Client; let browser: Browser;
@@ -172,7 +175,7 @@ async function capture(card: Locator, kind: "unrecorded" | "closed-custom", widt
   return { ...geometry, frame, visibleContent };
 }
 
-describe("built orthodontic prescription truth", () => {
+describe("isolated orthodontic prescription truth", () => {
   it.each([390, 1280])("retains unrecorded and closed legacy custom prescriptions at %ipx without browser writes", async (width) => {
     const fixture = fixtures.get(width)!;
     const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 1000 },
@@ -202,7 +205,7 @@ describe("built orthodontic prescription truth", () => {
     try {
       let before = await storedState(fixture.patientId);
       const [initial] = await Promise.all([waitForOrtho(),
-        page.goto(`${baseUrl}/patients/${fixture.patientId}?tab=ortho`, { waitUntil: "domcontentloaded" })]);
+        openRetiredEditor(page, baseUrl, fixture.patientId, "adjustments")]);
       await verifyRead(initial, null);
       const active = caseCard(page, fixture.activeId); const closed = caseCard(page, fixture.closedId);
       await openPrescription(active); await openPrescription(closed);

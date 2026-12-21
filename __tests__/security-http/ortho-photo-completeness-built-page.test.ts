@@ -1,10 +1,13 @@
+// The retired editor is isolated here for regression coverage of its API contracts.
+// The patient page itself is exercised in studio-governed-orthocore-browser.test.ts.
+import { openRetiredEditor } from "../helpers/retired-ortho-editors";
 import { mkdir } from "node:fs/promises";
 import { Client } from "pg";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baseUrl, harness, TEST_USERS } from "./_server";
 
-// Actual built Next patient page/CSS/SessionProvider/PatientOrtho. The database
+// Isolated editor with built Next styles/CSS/SessionProvider/PatientOrtho. The database
 // fixture exists only in aqlan_sec_http; browser requests are read-only. One
 // synthetic image response is intercepted, and a queued File stays in memory.
 // Exactly two viewport PNGs capture both new informational messages together.
@@ -85,7 +88,7 @@ async function fixture(width: number) {
       page.waitForResponse(response => response.request().method() === "GET"
         && new URL(response.url()).pathname === "/api/ortho"
         && new URL(response.url()).searchParams.get("patientId") === String(patientId)),
-      page.goto(baseUrl + "/patients/" + patientId + "?tab=treatment&sub=ortho", { waitUntil: "domcontentloaded" }),
+      openRetiredEditor(page, baseUrl, patientId, "adjustments"),
     ]);
     expect(read.status()).toBe(200);
     const payload = await read.json() as { cases: Array<{
@@ -147,14 +150,14 @@ async function captureMessages(page: Page, unknown: Locator, queue: Locator, wid
   }
 }
 
-describe("photo completeness messages on the real built RTL patient page", () => {
+describe("photo completeness messages on the isolated RTL editor", () => {
   it.each([1280, 390])("shows styled unknown history and queued-preview information without a clinical write at %ipx", async width => {
     const before = await storedState(), f = await fixture(width);
     try {
       expect(await f.form.textContent()).not.toContain("ناقص:");
       expect(await f.form.locator('button[type="submit"]').isEnabled()).toBe(true);
       await captureMessages(f.page, f.unknown, f.queue, width);
-      expect(new URL(f.page.url()).pathname).toBe("/patients/" + patientId);
+      expect(new URL(f.page.url()).pathname).toBe("/__tests__/retired-orthodontic-editors/adjustments/" + patientId);
       f.assertIsolated(); expect(await storedState()).toEqual(before);
     } finally { await f.context.close(); }
   });
