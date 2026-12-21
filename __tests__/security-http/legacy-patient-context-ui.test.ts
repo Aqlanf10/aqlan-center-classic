@@ -134,7 +134,9 @@ describe("legacy patient entry and plan context in the real RTL UI", () => {
       await screenshotFromTop(f.page, `.settings-ui-artifacts/legacy-patient-plan-${width}.png`);
       const historyLength = await f.page.evaluate(() => window.history.length);
       await link.click();
-      await f.page.getByText("بدأ قبل النظام", { exact: true }).waitFor();
+      await expect.poll(() => exactCase.getAttribute("aria-pressed")).toBe("true");
+      await exactCase.getByText("بدأ قبل النظام", { exact: true }).waitFor();
+      await expect.poll(() => unit.getByTestId("ortho-case-workspace").getAttribute("data-case-id")).toBe(String(caseId));
       await expect.poll(() => new URL(f.page.url()).searchParams.get("sub")).toBe("ortho");
       const orthoUrl = f.page.url();
       expect(new URL(orthoUrl).pathname).toBe(referenceUrl.pathname);
@@ -147,8 +149,8 @@ describe("legacy patient entry and plan context in the real RTL UI", () => {
       await f.page.locator('[data-testid="patient-account-currency-banner"][data-currency="SAR"]').waitFor();
       await f.page.goForward();
       await expect.poll(() => f.page.url()).toBe(orthoUrl);
-      // The bounded port retains main's case cards, without donor-only test IDs.
-      const exactCase = f.page.getByTestId("patient-ortho-workspace").getByText(`#${caseId}`, { exact: true });
+      const unit = f.page.getByTestId("unified-ortho-unit");
+      const exactCase = unit.getByTestId(`ortho-case-${caseId}`);
       await exactCase.waitFor({ state: "visible" });
       expect(await exactCase.count()).toBe(1);
       await f.page.getByText("بدأ قبل النظام", { exact: true }).waitFor();

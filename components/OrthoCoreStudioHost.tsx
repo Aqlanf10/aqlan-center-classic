@@ -58,6 +58,7 @@ interface OrthoCaseSummary {
   planId: number | null;
   note: string | null;
   responsibleDoctorName: string | null;
+  baselineKind?: "legacy" | null;
 }
 
 interface LabOrderSummary {
@@ -502,6 +503,8 @@ export function OrthoCoreStudioHost({
                 <button
                   key={c.id}
                   type="button"
+                  aria-pressed={c.id === activeCaseId}
+                  data-testid={`ortho-case-${c.id}`}
                   onClick={() => switchCase(c.id)}
                   className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
                     c.id === activeCaseId
@@ -510,6 +513,7 @@ export function OrthoCoreStudioHost({
                   }`}
                 >
                   حالة #{c.id} · {APPLIANCE_LABEL[c.appliance]} · {PHASE_LABEL[c.phase]} ({CASE_STATUS_LABEL[c.status]})
+                  {c.baselineKind === "legacy" && <span className="ms-1">بدأ قبل النظام</span>}
                 </button>
               ))}
             </div>
@@ -705,7 +709,7 @@ export function OrthoCoreStudioHost({
       {/* Create New Ortho Case Form */}
       {!loadingCases && !error && !requestedOrthoCaseId && cases.length === 0 && session?.role !== "assistant" && savedCephStudies}
       {canEditCase && (showNewCaseForm || (!loadingCases && !error && !requestedOrthoCaseId && cases.length === 0)) && (
-        <form onSubmit={handleCreateCase} className="space-y-3 rounded-2xl border border-navy-200 bg-white p-5 shadow-card">
+        <form aria-label="فتح حالة تقويم" onSubmit={handleCreateCase} className="space-y-3 rounded-2xl border border-navy-200 bg-white p-5 shadow-card">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-black text-navy-900">فتح ملف حالة تقويم أسنان جديدة</h3>
@@ -741,6 +745,7 @@ export function OrthoCoreStudioHost({
             <label className="block text-xs">
               <span className="mb-1 block font-bold text-navy-800">الفكّان المعالجان</span>
               <select
+                aria-label="الفكّان المعالجان"
                 value={arches}
                 onChange={(e) => setArches(e.target.value as Arches)}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
@@ -855,7 +860,7 @@ export function OrthoCoreStudioHost({
           جارٍ تحميل مساحة تقويم الأسنان المتقدمة…
         </div>
       ) : activeCase && workspaceData ? (
-        <div className="rounded-2xl border border-navy-200 bg-canvas p-3 md:p-4">
+        <div data-testid="ortho-case-workspace" data-case-id={activeCase.id} data-patient-id={patientId} className="rounded-2xl border border-navy-200 bg-canvas p-3 md:p-4">
           <PatientWorkspace
             key={`ortho-ws-${activeCase.id}-${workspaceData.blindEntryMode ? "blind" : "full"}`}
             patient={workspaceData.workspace}

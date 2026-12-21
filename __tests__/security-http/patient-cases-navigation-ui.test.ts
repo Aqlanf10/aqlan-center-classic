@@ -1,3 +1,4 @@
+import { buildSeedCases } from "../../lib/orthocore/seedCases";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium, type Browser, type Dialog, type Locator, type Page, type Route } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -156,6 +157,13 @@ async function fixture(width: number, options: { role?: "doctorA" | "reception";
       expect([...url.searchParams.entries()]).toEqual([["patientId", String(h.seeded.patientAId)]]);
       reads.ortho++; await json(route, orthoPayload()); return;
     }
+    if (method === "GET" && [ACTIVE, HISTORICAL].some(id => url.pathname === `/api/ortho/${id}/workspace`)) {
+      const caseId = Number(url.pathname.split("/")[3]), patientId = h.seeded.patientAId;
+      const workspace = { ...buildSeedCases()[0], id: String(caseId), caseNumericId: caseId, patientNumericId: patientId,
+        sessions: [], media: [], workspaceVersion: 1 };
+      await json(route, { caseId, patientId, workspace, version: 1, permissions: { "ortho.tab.sessions": true }, blindEntryMode: false });
+      return;
+    }
     // The Ortho package child remains real but gets no unrelated financial data.
     if (method === "GET" && url.pathname === "/api/plans" && url.searchParams.get("patientId") === String(h.seeded.patientAId)) {
       await json(route, { plans: [] }); return;
@@ -258,22 +266,16 @@ async function opened(page: Page, original: string, length: number, expectedCase
     ...(expectedCase === null ? {} : { patientId: String(h.seeded.patientAId), orthoCaseId: String(expectedCase),
       ...(expectedCase === HISTORICAL ? { clinicalCaseId: String(BRIDGE) } : {}), pillar: "wires" }) });
   expect(await page.evaluate(() => history.length)).toBe(length);
-  const ortho = page.getByTestId("patient-ortho-workspace");
-  await expect.poll(() => ortho.getAttribute("data-read-state")).toBe("ready");
-  if (expectedCase === null) {
-    await expect.poll(() => ortho.innerText()).toContain("SYNTHETIC-ACTIVE-CASE");
-    expect(await ortho.innerText()).toContain("SYNTHETIC-HISTORICAL-CASE");
-  } else {
-    // The bounded invoice port retains main's case cards, without the separate
-    // Ortho workspace selector. Verify the exact visible case identity instead.
-    await ortho.getByText(`#${expectedCase}`, { exact: true }).waitFor({ state: "visible" });
-    expect(await ortho.getByText(`#${expectedCase}`, { exact: true }).count()).toBe(1);
-    expect(await ortho.getByText(`#${expectedCase === HISTORICAL ? ACTIVE : HISTORICAL}`, { exact: true }).count()).toBe(0);
-    const selectedLabel = expectedCase === HISTORICAL ? "SYNTHETIC-HISTORICAL-CASE" : "SYNTHETIC-ACTIVE-CASE";
-    const otherLabel = expectedCase === HISTORICAL ? "SYNTHETIC-ACTIVE-CASE" : "SYNTHETIC-HISTORICAL-CASE";
-    expect(await ortho.innerText()).toContain(selectedLabel); expect(await ortho.innerText()).not.toContain(otherLabel);
-  }
-  expect(await ortho.getByLabel("ما نُفّذ في الشدّة", { exact: true }).count()).toBe(0);
+  const unit = page.getByTestId("unified-ortho-unit");
+  const chosen = expectedCase ?? ACTIVE;
+  const other = chosen === HISTORICAL ? ACTIVE : HISTORICAL;
+  await expect.poll(() => unit.getByTestId(`ortho-case-${chosen}`).getAttribute("aria-pressed")).toBe("true");
+  expect(await unit.getByTestId(`ortho-case-${other}`).getAttribute("aria-pressed")).toBe("false");
+  const workspace = unit.getByTestId("ortho-case-workspace");
+  await expect.poll(() => workspace.getAttribute("data-case-id")).toBe(String(chosen));
+  expect(await workspace.getAttribute("data-patient-id")).toBe(String(h.seeded.patientAId));
+  await workspace.getByTestId("unified-ortho-sessions").waitFor();
+  expect(await unit.getByTestId("patient-ortho-workspace").count()).toBe(0);
 }
 
 async function capture(page: Page, width: number) {
@@ -348,7 +350,7 @@ describe("Cases to Ortho navigation on the real built RTL patient page", () => {
     await f.run(async () => {
       const state = f.page.getByTestId("clinical-context-state");
       await state.getByRole("button", { name: "اختيار حالة من ملف المريض", exact: true }).waitFor();
-      expect(await view(f.page).count()).toBe(0); expect(await f.page.getByTestId("patient-ortho-workspace").count()).toBe(0);
+      expect(await view(f.page).count()).toBe(0); expect(await f.page.getByTestId("unified-ortho-unit").count()).toBe(0);
       expect(f.reads.cases).toBe(0); expect(f.reads.ortho).toBe(0);
       await state.getByRole("button", { name: "اختيار حالة من ملف المريض", exact: true }).click();
       await shortcut(f.page).waitFor();

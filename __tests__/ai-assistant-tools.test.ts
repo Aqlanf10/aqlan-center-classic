@@ -156,7 +156,7 @@ describe("Aqlan AI Assistant - Tool Registry & Execution", () => {
       const res = await executeAiTool("get_system_feature_guide", { query: "سيفالومتري" }, adminContext);
       expect(res.success).toBe(true);
       expect(res.message).toContain("التقويم");
-      expect(res.data.path).toBe("/orthodontics");
+      expect(res.data.path).toBe("/ortho");
     });
   });
 });

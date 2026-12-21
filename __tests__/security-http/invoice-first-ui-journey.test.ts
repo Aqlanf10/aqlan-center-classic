@@ -81,20 +81,18 @@ describe("INV-LINK D — invoice-first journey", () => {
     expect((await db.query(`SELECT 1 FROM ortho_cases WHERE patient_id = $1`, [patientId])).rows).toHaveLength(0);
     // A real intake must retire the same-mounted pending-assessment banner without
     // leaving the tab, reloading the document, or relying on a window-focus refresh.
-    await page.locator('[data-testid="patient-ortho-workspace"][data-read-state="ready"]').waitFor();
-    const workspace = await page.getByTestId("patient-ortho-workspace").elementHandle();
-    let navigations = 0;
-    page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) navigations++; });
+    await page.getByTestId("unified-ortho-unit").getByRole("form", { name: "فتح حالة تقويم" }).waitFor();
+    const workspace = await page.getByTestId("unified-ortho-unit").elementHandle();
+    const initialDocument = await page.evaluate(() => performance.timeOrigin);
     await page.evaluate(() => {
       const state = { count: 0 };
       (window as unknown as { invoiceAssessmentFocusProbe: { count: number } }).invoiceAssessmentFocusProbe = state;
       window.addEventListener("focus", () => { state.count++; });
     });
-    await page.getByRole("button", { name: "+ فتح حالة تقويم جديدة", exact: true }).click();
-    await page.getByLabel("الفكّان المعالَجان", { exact: true }).selectOption("both");
+    await page.getByLabel("الفكّان المعالجان", { exact: true }).selectOption("both");
     const refreshedWorkflow = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/patients/${patientId}/workflow`
       && response.request().method() === "GET");
-    await page.getByRole("button", { name: "افتح الحالة", exact: true }).click();
+    await page.getByRole("button", { name: "فتح حالة التقويم وبدء المساحة السريرية", exact: true }).click();
     const response = await refreshedWorkflow;
     expect(response.ok()).toBe(true);
     const workflow = await response.json() as { patient: { id: number }; assessmentCases: unknown[] };
@@ -106,7 +104,8 @@ describe("INV-LINK D — invoice-first journey", () => {
     expect(bridged.rows).toHaveLength(1); expect(bridged.rows[0].ortho_case_id).toBeGreaterThan(0);
     await banner.waitFor({ state: "detached" });
     expect(await workspace!.evaluate((element) => element.isConnected)).toBe(true);
-    expect(navigations).toBe(0);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(initialDocument);
+    await expect.poll(() => new URL(page.url()).searchParams.get("orthoCaseId")).toBe(String(bridged.rows[0].ortho_case_id));
     expect(await page.evaluate(() => (window as unknown as { invoiceAssessmentFocusProbe: { count: number } }).invoiceAssessmentFocusProbe.count)).toBe(0);
     expect((await db.query(`SELECT id FROM ortho_cases WHERE patient_id = $1`, [patientId])).rows).toHaveLength(1);
     expect((await db.query(`SELECT id FROM invoices WHERE patient_id = $1`, [patientId])).rows).toHaveLength(1);
@@ -166,17 +165,15 @@ describe("INV-LINK D — invoice-first journey", () => {
       expect(text).toContain("بعد تقييم الطبيب، افتح حالة التقويم بالنطاق المطابق. ربط السجل السريري لا يثبت التغطية المالية؛ راجع حالة الفاتورة وبند العلاج قبل التوقيع.");
       expect(text).not.toContain("بباقتها المفوترة تلقائيًا");
       expect(text).not.toContain("مقبول ماليًّا");
-      await page.locator('[data-testid="patient-ortho-workspace"][data-read-state="ready"]').waitFor();
-      const workspace = await page.getByTestId("patient-ortho-workspace").elementHandle();
-      let navigations = 0;
-      page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) navigations++; });
-      await page.getByRole("button", { name: "+ فتح حالة تقويم جديدة", exact: true }).click();
-      await page.getByLabel("الفكّان المعالَجان", { exact: true }).selectOption("both");
+      await page.getByTestId("unified-ortho-unit").getByRole("form", { name: "فتح حالة تقويم" }).waitFor();
+      const workspace = await page.getByTestId("unified-ortho-unit").elementHandle();
+      const initialDocument = await page.evaluate(() => performance.timeOrigin);
+      await page.getByLabel("الفكّان المعالجان", { exact: true }).selectOption("both");
       const intake = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/ortho"
         && response.request().method() === "POST");
       const refreshedWorkflow = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/patients/${cancelledPatientId}/workflow`
         && response.request().method() === "GET");
-      await page.getByRole("button", { name: "افتح الحالة", exact: true }).click();
+      await page.getByRole("button", { name: "فتح حالة التقويم وبدء المساحة السريرية", exact: true }).click();
       const intakeResponse = await intake;
       expect(intakeResponse.ok()).toBe(true);
       expect(intakeResponse.request().postDataJSON()).toMatchObject({ patientId: cancelledPatientId, arches: "both" });
@@ -186,7 +183,7 @@ describe("INV-LINK D — invoice-first journey", () => {
       expect(await refreshedResponse.json()).toMatchObject({ patient: { id: cancelledPatientId }, assessmentCases: [] });
       await banner.waitFor({ state: "detached" });
       expect(await workspace!.evaluate((element) => element.isConnected)).toBe(true);
-      expect(navigations).toBe(0);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(initialDocument);
       // The current funding contract requires an explicit same-patient installment agreement.
       const { rows: orthoCases } = await db.query<{ id: number; plan_id: number | null; funded: boolean }>(
         `SELECT c.id, c.plan_id, EXISTS (SELECT 1 FROM treatment_plans p JOIN plan_installments i ON i.plan_id = p.id
@@ -195,6 +192,7 @@ describe("INV-LINK D — invoice-first journey", () => {
       expect(orthoCases).toEqual([{ id: expect.any(Number), plan_id: null, funded: false }]);
       expect((await db.query(`SELECT id, origin, ortho_case_id FROM clinical_cases WHERE patient_id = $1`, [cancelledPatientId])).rows)
         .toEqual([{ id: caseId, origin: "invoice", ortho_case_id: orthoCases[0].id }]);
+      await expect.poll(() => new URL(page.url()).searchParams.get("orthoCaseId")).toBe(String(orthoCases[0].id));
       expect(await financialState()).toEqual(cancelled);
     } finally {
       await context.close();
