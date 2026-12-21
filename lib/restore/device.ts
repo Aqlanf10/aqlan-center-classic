@@ -15,6 +15,12 @@ type State = {
   actorId: number;
   archiveSha256: string;
   proof?: DeviceArchiveProof;
+  portableBytes?: number;
+  targetKey?: string;
+  patients?: number;
+  invoices?: number;
+  eligible?: boolean;
+  approved?: boolean;
   updatedAt: string;
   documentsVerified?: number;
   tablesCount?: number;
@@ -67,7 +73,15 @@ async function underLock<T>(root: string, work: () => Promise<T>) {
 }
 const now = () => new Date().toISOString();
 
+function targetKey(config: Config) {
+  return createHash("sha256").update(config.url).update(config.tls?.rootCertPem ?? "").digest("hex");
+}
 function authorizedArchive(config: Config, state: State) {
+  if (state.portableBytes !== undefined) {
+    return config.portable && state.targetKey === targetKey(config) && !state.proof &&
+      Number.isSafeInteger(state.portableBytes) && state.portableBytes > 0 && state.portableBytes <= DEVICE_RESTORE_MAX_BYTES &&
+      /^[a-f0-9]{64}$/.test(state.archiveSha256) ? { bytes: state.portableBytes, digest: state.archiveSha256 } : null;
+  }
   if (state.proof) {
     const signed = verifyDeviceArchiveProof(state.proof, config.trustedKeys, DEVICE_RESTORE_MAX_BYTES);
     return signed && state.archiveSha256 === signed.digest ? signed : null;
@@ -75,9 +89,15 @@ function authorizedArchive(config: Config, state: State) {
   if (config.bytes && state.archiveSha256 === config.digest) return { bytes: config.bytes, digest: config.digest };
   return null;
 }
-function selectArchive(config: Config, size: number, proofText?: unknown) {
+function selectArchive(config: Config, size: number, proofText?: unknown, fileDigest?: unknown) {
   if (!Number.isSafeInteger(size) || size < 1 || size > DEVICE_RESTORE_MAX_BYTES) {
     throw new DeviceRestoreError(422, "حجم ملف النسخة غير صالح أو يتجاوز الحد المسموح.");
+  }
+  if (fileDigest !== undefined) {
+    if (!config.portable || proofText !== undefined || typeof fileDigest !== "string" || !/^[a-f0-9]{64}$/.test(fileDigest)) {
+      throw new DeviceRestoreError(422, "بيانات الملف غير صالحة.");
+    }
+    return { bytes: size, digest: fileDigest, portable: true } as const;
   }
   if (proofText !== undefined) {
     if (typeof proofText !== "string" || Buffer.byteLength(proofText, "utf8") > MAX_SIGNED_RESTORE_PROOF_BYTES) {
@@ -106,6 +126,8 @@ export async function deviceRestoreStatus(config: Config, actorId: number) {
   return {
     phase: state.phase, id: state.id, bytes: archive.bytes,
     received: state.phase === "uploading" ? (await existsOrNull(() => stat(files(root).archive)))?.size ?? 0 : archive.bytes,
+    portableUpload: Boolean(state.portableBytes), patients: state.patients, invoices: state.invoices,
+    eligible: state.eligible, approved: state.approved,
     documentsVerified: state.documentsVerified, tablesCount: state.tablesCount, reason: state.reason,
   };
 }
@@ -160,15 +182,16 @@ async function assertReadyDeviceRestoreTarget(config: Config) {
   }
 }
 
-export async function startDeviceRestore(config: Config, actorId: number, size: number, proofText?: unknown) {
-  const selected = selectArchive(config, size, proofText);
+export async function startDeviceRestore(config: Config, actorId: number, size: number, proofText?: unknown, fileDigest?: unknown) {
+  const selected = selectArchive(config, size, proofText, fileDigest);
   const root = await privateRestoreRoot(config);
   return underLock(root, async () => {
     const current = await readState(root);
     if (current?.phase === "restoring" || current?.phase === "complete" || current?.phase === "failed") {
       throw new DeviceRestoreError(409, "هدف الاستعادة مستخدم. يلزم هدف معزول فارغ للبروفة التالية.");
     }
-    if (current && (current.actorId !== actorId || current.archiveSha256 !== selected.digest ||
+    if (current && (current.actorId !== actorId || Boolean(current.portableBytes) !== ("portable" in selected) ||
+      (current.portableBytes !== undefined && current.portableBytes !== size) || current.archiveSha256 !== selected.digest ||
       !authorizedArchive(config, current) ||
       JSON.stringify(current.proof) !== JSON.stringify("proof" in selected ? selected.proof : undefined))) {
       throw new DeviceRestoreError(409, "ألغِ الرفع السابق للبدء بملف مختلف، أو راجع مشغّل البيئة.");
@@ -179,6 +202,7 @@ export async function startDeviceRestore(config: Config, actorId: number, size: 
       // Never adopt untracked upload bytes left by a stopped worker.
       await existsOrNull(() => unlink(files(root).archive));
       await save(root, { phase: "uploading", id: randomUUID(), actorId, archiveSha256: selected.digest, updatedAt: now(),
+        ...("portable" in selected ? { portableBytes: size, targetKey: targetKey(config) } : {}),
         ...("proof" in selected ? { proof: selected.proof } : {}) });
     }
     return deviceRestoreStatus(config, actorId);
@@ -248,6 +272,7 @@ export async function runDeviceRestore(config: Config, actorId: number, id: stri
       await mkdir(stagingDir, { mode: 0o700 });
       await chmod(stagingDir, 0o700);
       const result = await stagedRestore({
+        portable: Boolean(current.portableBytes),
         archivePath: archive, maxTarBytes: DEVICE_RESTORE_MAX_TAR_BYTES,
         targetUrl: config.url, targetTls: config.tls, stagingDir, allowNonEmptyTarget: false,
       });

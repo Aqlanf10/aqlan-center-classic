@@ -19,13 +19,18 @@ export function deviceRestoreConfig(env: Env = process.env) {
         environmentId !== env.DEVICE_RESTORE_RAILWAY_ENVIRONMENT_ID?.trim() ||
         (classification && classification !== "staging")) return null;
   } else if (classification !== "test") return null;
+  // Only the isolated Classic trial may accept writer-format files without an external signature.
+  const portable = hosted ? env.RAILWAY_ENVIRONMENT_NAME === "classic-test" &&
+    env.RAILWAY_PROJECT_ID === "2e4d5c88-e954-45b2-b714-b17d497ada4e" &&
+    env.RAILWAY_ENVIRONMENT_ID === "aaa30ab0-259a-4799-949c-49aac83f3f32"
+    : env.DEVICE_RESTORE_PORTABLE === "true";
   const digest = env.DEVICE_RESTORE_TRUSTED_SHA256 ?? "";
   const bytes = Number(env.DEVICE_RESTORE_TRUSTED_BYTES);
   const hasLegacyPin = env.DEVICE_RESTORE_TRUSTED_SHA256 !== undefined || env.DEVICE_RESTORE_TRUSTED_BYTES !== undefined;
   const validLegacyPin = /^[a-f0-9]{64}$/.test(digest) && Number.isSafeInteger(bytes) &&
     bytes > 0 && bytes <= DEVICE_RESTORE_MAX_BYTES;
   const trustedKeys = readTrustedDeviceArchiveKeys(env.DEVICE_RESTORE_TRUSTED_SIGNING_KEYS);
-  if (!trustedKeys || (hasLegacyPin && !validLegacyPin) || (!validLegacyPin && !trustedKeys.size) ||
+  if (!trustedKeys || (hasLegacyPin && !validLegacyPin) || (!portable && !validLegacyPin && !trustedKeys.size) ||
       env.DEVICE_RESTORE_PRIVATE_TARGET !== "true") return null;
   try {
     const active = new URL(env.DATABASE_URL ?? "");
@@ -54,7 +59,7 @@ export function deviceRestoreConfig(env: Env = process.env) {
     const overlaps = (p: string) => root === p || root.startsWith(p + path.sep) || p.startsWith(root + path.sep);
     if (overlaps(path.resolve(documents)) || overlaps(path.join(process.cwd(), "public")) ||
         (backup && (root === path.resolve(backup) || overlaps(resolveBackupDirectory(backup))))) return null;
-    return { root, bytes: validLegacyPin ? bytes : 0, digest, trustedKeys, url: url.toString(), ...(tls ? { tls } : {}) };
+    return { portable, root, bytes: validLegacyPin ? bytes : 0, digest, trustedKeys, url: url.toString(), ...(tls ? { tls } : {}) };
   } catch {
     return null;
   }
