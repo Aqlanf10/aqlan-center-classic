@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import assert from "node:assert/strict";
 import { loadChromium, executablePath } from "./playwright.mjs";
 
 /**
@@ -51,18 +52,25 @@ await page.waitForFunction(() => {
 await page.getByRole("button", { name: /احفظ وافتح الملف/ }).click();
 await page.waitForURL(/\/patients\/\d+/, { timeout: 20000 });
 await page.waitForTimeout(3000);
-const patientUrl = page.url();
+const patientUrl = new URL(page.url());
+const patientId = Number(patientUrl.pathname.split("/").pop());
+assert.ok(Number.isSafeInteger(patientId) && patientId > 0);
 console.log("1) أُنشئ ملف المريضة");
-
-await page.getByRole("button", { name: "التقويم" }).click();
-await page.waitForTimeout(1800);
-await page.getByRole("button", { name: /افتح حالة تقويم/ }).click();
-await page.waitForTimeout(1200);
-await page.getByRole("button", { name: "افتح الحالة" }).click();
-await page.waitForTimeout(3000);
-const opened = await page.locator("body").innerText();
-console.log("2) فُتحت الحالة:", /ثابت معدني · الفكّان/.test(opened) ? "✓" : "لم تُفتح");
-console.log("   وبلا سلك بعد:", /السلك العلوي/.test(opened) ? "الحقلان ظاهران ✓" : "غير ظاهرين");
+patientUrl.search = "?tab=treatment&sub=ortho";
+await page.goto(patientUrl.href);
+const unit = page.getByTestId("unified-ortho-unit");
+const create = unit.getByRole("form", { name: "فتح حالة تقويم" });
+const created = page.waitForResponse(r => new URL(r.url()).pathname === "/api/ortho" && r.request().method() === "POST");
+await create.getByRole("button", { name: "فتح حالة التقويم وبدء المساحة السريرية" }).click();
+const response = await created;
+assert.equal(response.status(), 201);
+const { id: caseId } = await response.json();
+const workspace = unit.getByTestId("ortho-case-workspace");
+const form = workspace.getByTestId("orthocore-session-tightening-form");
+await form.waitFor();
+assert.equal(await workspace.getAttribute("data-patient-id"), String(patientId));
+assert.equal(await workspace.getAttribute("data-case-id"), String(caseId));
+console.log("2) فُتحت الحالة في وحدة التقويم");
 await page.screenshot({ path: OUT + "/ortho-1-open.png", fullPage: true });
 
 // حالةٌ ثانية ممنوعة — والقاعدة تمنعها لا الشاشة
@@ -76,30 +84,41 @@ const second = await page.evaluate(async (base) => {
 console.log("3) حالة ثانية مفتوحة:",
   second.status === 409 ? `مرفوضة ✓ — ${second.body?.message ?? ""}` : `مقبولة ✗ (${second.status})`);
 
-// أول شدّة: المقترح أوّل التسلسل
-await page.getByRole("button", { name: "سجّل شدّة" }).click();
-await page.waitForTimeout(1500);
-const upper = await page.getByLabel("السلك العلوي").inputValue();
-console.log("4) المقترح للسلك العلوي:", upper === "012 NiTi" ? "012 NiTi ✓" : `${upper}`);
-await type(page.getByLabel("ما نُفّذ"), "تركيب وربط");
-await page.getByRole("button", { name: "احفظ الشدّة" }).click();
-await page.waitForTimeout(3000);
-const afterFirst = await page.locator("body").innerText();
-console.log("5) بعد الشدّة الأولى:", /012 NiTi/.test(afterFirst) ? "السلك ظاهر ✓" : "لم يظهر");
-console.log("   وسجلّ الشدّات:", /سجلّ الشدّات \(1\)/.test(afterFirst) ? "شدّة واحدة ✓" : "غير مسجّل");
+assert.equal(second.status, 409);
+const upper = form.getByPlaceholder("0.016×0.022 NiTi", { exact: true });
+const lower = form.getByPlaceholder("0.016 NiTi", { exact: true });
+const waitForSave = () => page.waitForResponse(r =>
+  new URL(r.url()).pathname === `/api/ortho/${caseId}/workspace` && r.request().method() === "PUT");
+async function saveAdjustment(note) {
+  await form.getByPlaceholder(/تبديل الأسلاك/).fill(note);
+  const submit = form.getByRole("button", { name: /حفظ واعتماد الشدّة|حفظ كمسودة للمراجعة/ });
+  const draft = (await submit.innerText()).includes("مسودة");
+  const saved = waitForSave();
+  await submit.click();
+  assert.equal((await saved).status(), 200);
+  if (draft) {
+    // The synthetic account running this end-to-end test must have approval authority for the chairside check.
+    const approve = workspace.getByRole("button", { name: "اعتماد المسودة", exact: true });
+    await approve.waitFor();
+    const approved = waitForSave();
+    await approve.click();
+    assert.equal((await approved).status(), 200);
+  }
+  await page.reload();
+  await form.waitFor();
+  assert.equal(await workspace.getAttribute("data-case-id"), String(caseId));
+  assert.ok((await workspace.innerText()).includes(note));
+}
 
-// شدّة ثانية: المقترح ينتقل إلى التالي
-await page.getByRole("button", { name: "سجّل شدّة" }).click();
-await page.waitForTimeout(1500);
-const nextUpper = await page.getByLabel("السلك العلوي").inputValue();
-console.log("6) المقترح للشدّة الثانية:", nextUpper === "014 NiTi" ? "014 NiTi ✓" : `${nextUpper}`);
-await page.getByLabel("السلك السفلي").selectOption("");
-await type(page.getByLabel("ما نُفّذ"), "تبديل العلوي فقط");
-await page.getByRole("button", { name: "احفظ الشدّة" }).click();
-await page.waitForTimeout(3000);
-const afterSecond = await page.locator("body").innerText();
-console.log("   والسفلي بقي كما هو:",
-  /012 NiTi/.test(afterSecond) && /014 NiTi/.test(afterSecond) ? "✓" : "تغيّر أو مُحي");
+assert.equal(await upper.inputValue(), "012 NiTi");
+assert.equal(await lower.inputValue(), "012 NiTi");
+await saveAdjustment("تركيب وربط");
+await form.getByRole("button", { name: /التالي:.*0\.014 NiTi/ }).first().click();
+assert.equal(await upper.inputValue(), "0.014 NiTi");
+assert.equal(await lower.inputValue(), "012 NiTi");
+await saveAdjustment("تبديل العلوي فقط");
+assert.equal(await upper.inputValue(), "0.014 NiTi");
+assert.equal(await lower.inputValue(), "012 NiTi");
 await page.screenshot({ path: OUT + "/ortho-2-wires.png", fullPage: true });
 
 // وهنا الاختبار الحقيقي: هل يراه الطبيب على الكرسي؟
@@ -126,24 +145,25 @@ console.log("   والسلكان موسومان:",
 console.log("   وآخر ما عُمل:", /تبديل العلوي فقط/.test(chairView) ? "✓" : "غير معروض");
 await page.screenshot({ path: OUT + "/ortho-3-chair.png", fullPage: true });
 
-// والرابط يفتح التبويب المقصود لا «نظرة عامة»
-await page.getByRole("link", { name: /افتح ملف التقويم/ }).click();
-await page.waitForTimeout(3000);
-const landed = await page.locator("body").innerText();
-console.log("8) الرابط يفتح تبويب التقويم:",
-  /سجلّ الشدّات/.test(landed) ? "✓" : "فتح تبويبًا آخر ✗");
+assert.match(chairView, /تبديل العلوي فقط/);
+assert.match(chairView, /علوي\s+0\.014 NiTi/);
+assert.match(chairView, /سفلي\s+012 NiTi/);
+await page.getByRole("link", { name: "عرض ملف التقويم وخط الأساس" }).click();
+await form.waitFor();
+assert.equal(await workspace.getAttribute("data-patient-id"), String(patientId));
+assert.equal(await workspace.getAttribute("data-case-id"), String(caseId));
+assert.equal(await unit.count(), 1);
+console.log("8) أعاد رابط الزيارة فتح الحالة نفسها");
 
 // الإغلاق يشترط المثبّت
-const close = await page.evaluate(async (base) => {
-  const id = Number(new URLSearchParams(location.search).get("case") ?? 0);
-  const list = await (await fetch(`${base}/api/ortho?patientId=${location.pathname.split("/")[2]}`)).json();
-  const caseId = list.cases?.[0]?.id ?? id;
+const close = await page.evaluate(async ({ base, caseId }) => {
   const response = await fetch(`${base}/api/ortho/${caseId}`, {
     method: "PATCH", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status: "completed" }),
   });
   return { status: response.status, body: await response.json().catch(() => null) };
-}, BASE);
+}, { base: BASE, caseId });
 console.log("9) إكمال بلا مثبّت:",
   close.status === 409 ? `مرفوض ✓ — ${close.body?.message ?? ""}` : `مقبول ✗ (${close.status})`);
 await b.close();
+assert.equal(close.status, 409);

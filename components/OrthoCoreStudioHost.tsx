@@ -20,6 +20,7 @@ import PatientResponsibilitySettings from "./PatientResponsibilitySettings";
 import { LegacyOnboardingChecklist } from "./LegacyOnboardingChecklist";
 import { OrthoFollowupCoveragePanel } from "./OrthoFollowupCoveragePanel";
 import { OrthoPackageLink } from "./OrthoPackageLink";
+import { readOrthoFinancialReference } from "@/lib/ortho-financial-reference";
 import TreatmentFinancialContext from "./TreatmentFinancialContext";
 import { QuickAppointmentModal } from "./QuickAppointmentModal";
 import { useSession } from "./SessionProvider";
@@ -80,8 +81,36 @@ interface WorkspacePayload {
   workspace: PatientCase;
   permissions: Partial<Record<OrthoPermissionKey, boolean>>;
   isOwner: boolean;
+  fieldMatrix?: { finance?: { canRead?: boolean } };
   canManagePrivacy: boolean;
   blindEntryMode: boolean;
+}
+
+// Canonical sessions receive a scoped reference with the workspace. The
+// separate treatment-financial-context endpoint requires a legacy session.
+function CaseFinancialSources({ value, canPrint }: { value: unknown; canPrint: boolean }) {
+  if (!value) return null;
+  let reference;
+  try {
+    reference = readOrthoFinancialReference(value);
+  } catch {
+    return <p role="alert">تعذّر التحقق من مرجع الحالة المالي.</p>;
+  }
+  if (reference.state === "restricted") return null;
+  return (
+    <section aria-label="مرجع الحالة المالي" className="space-y-1 rounded-xl border border-slate-200 p-3 text-xs">
+      <p className="font-bold">{reference.state === "missing" ? "لم يُثبت مرجع مالي لهذه الحالة"
+        : reference.state === "review" ? "مرجع مالي يحتاج مراجعة" : "المرجع المالي للحالة"}</p>
+      {reference.sources.map(source => (
+        <p key={`${source.kind}:${source.sourceId}:${source.planItemId}`}>
+          {source.kind === "invoice" && source.current && canPrint
+            ? <a className="underline" href={`/print/invoice/${source.sourceId}`} target="_blank" rel="noopener">فاتورة #{source.sourceId}</a>
+            : <span>{source.kind === "invoice" ? "فاتورة" : "اتفاق سابق"} #{source.sourceId}</span>}
+          {" · "}خطة #{source.planId} · بند #{source.planItemId}{!source.current && " · محفوظ للمراجعة"}
+        </p>
+      ))}
+    </section>
+  );
 }
 
 function mapRoleToOrthoRole(role?: string | null): UserRole {
@@ -485,9 +514,10 @@ export function OrthoCoreStudioHost({
     onClinicalChange?.();
   };
   const canBook = !session?.canonical || session.isOwner || session.capabilities?.includes("appointments.create");
-  const showMoney = session?.canonical
-    ? session.isOwner || session.capabilities?.includes("finance.invoices.view") === true
-    : Boolean(session?.role && canViewMoney(session.role as never));
+  const canReadCaseFinance = workspaceData?.fieldMatrix?.finance?.canRead === true &&
+    (workspaceData.isOwner || workspaceData.permissions["ortho.finance.view"] === true);
+  const showMoney = canReadCaseFinance && !session?.canonical && Boolean(session?.role && canViewMoney(session.role));
+  const canViewInvoice = session?.isOwner === true || session?.capabilities?.includes("finance.invoices.view") === true;
 
   const openLabOrdersCount = useMemo(
     () => labOrders.filter((o) => o.status !== "delivered" && o.status !== "cancelled").length,
@@ -575,7 +605,7 @@ export function OrthoCoreStudioHost({
             <span>{lang === "ar" ? "EN" : "عربي"}</span>
           </button>
 
-          {(session?.role === "admin" || workspaceData?.canManagePrivacy) && (
+          {(session?.isOwner || workspaceData?.canManagePrivacy) && (
             <Link
               href="/settings/ortho-privacy"
               prefetch={false}
@@ -844,6 +874,10 @@ export function OrthoCoreStudioHost({
                   canLink={canLinkPlan} onChanged={refreshReferences} />
               )}
             </div>
+          )}
+          {session?.canonical && canReadCaseFinance && (canViewInvoice || session.capabilities?.includes("finance.patient-ledger.view")) && (
+            <CaseFinancialSources value={workspaceData.workspace.financialReference}
+              canPrint={canViewInvoice && (session.isOwner === true || session.role !== "reception")} />
           )}
           {showMoney && (
             <div className="space-y-1">
