@@ -6871,6 +6871,16 @@
      "need": [
       "clinic.backup.manage"
      ]
+    },
+    "activate": {
+     "need": [
+      "clinic.backup.manage"
+     ]
+    },
+    "revert": {
+     "need": [
+      "clinic.backup.manage"
+     ]
     }
    }
   }

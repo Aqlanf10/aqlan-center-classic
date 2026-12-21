@@ -124,6 +124,11 @@ export async function deviceRestoreStatus(config: Config, actorId: number) {
   const root = await privateRestoreRoot(config);
   const state = await readState(root);
   if (!state || state.actorId !== actorId) return { phase: "idle" as const };
+  if (config.portable && !state.approved && (state.phase === "complete" || state.phase === "failed") &&
+      (!state.targetKey || state.targetKey !== targetKey(config))) {
+    const empty = await assertReadyDeviceRestoreTarget(config).then(() => true, () => false);
+    if (empty) return { phase: "idle" as const };
+  }
   const archive = authorizedArchive(config, state);
   if (!archive) return { phase: "idle" as const };
   return {

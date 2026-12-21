@@ -245,6 +245,8 @@ export async function stagedRestore(options: StagedRestoreOptions): Promise<Stag
           }
           // A portable backup never grants access to its users.
           await client.query("UPDATE users SET is_active = FALSE, permissions = NULL, password_hash = 'disabled-restore'");
+          await client.query("UPDATE ai_providers SET enabled = FALSE, api_key_enc = NULL, custom_headers = NULL");
+          await client.query("UPDATE ai_settings SET enabled = FALSE, api_key_enc = NULL");
         } else {
           await client.query(dataSql);
         }
